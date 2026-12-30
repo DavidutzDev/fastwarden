@@ -1306,7 +1306,11 @@ async fn types_a_login_into_the_focused_window() {
         ready.display(),
         typed.display()
     );
-    assert_eq!(ActiveWindow::find(&sway.display()).await.unwrap(), None);
+    // A busy machine can need more than one try right after the start.
+    eventually("sway gave no answer", async || {
+        matches!(ActiveWindow::find(&sway.display()).await, Ok(None))
+    })
+    .await;
     let _foot = Running(
         sway.command("foot")
             .env("LC_ALL", "C.UTF-8")

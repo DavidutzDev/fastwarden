@@ -12,7 +12,7 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
 use super::{WaylandDisplay, WaylandError, ignore_registry};
 
 /// A compositor that needs longer than this is busy, and the caller should go on.
-const PATIENCE: Duration = Duration::from_millis(300);
+const PATIENCE: Duration = Duration::from_secs(1);
 
 /// The window that has the focus. The title is whatever its program says, and in
 /// a browser whatever the page says, so it proves nothing about either.
