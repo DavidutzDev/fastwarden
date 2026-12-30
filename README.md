@@ -83,39 +83,26 @@ Catppuccin Mocha and Latte follow your desktop's dark and light setting. Cobalt,
 
 ## Install
 
-There are no ready-made packages yet, so each of these builds one on your computer. Start with the source:
-
-```sh
-git clone https://github.com/DavidutzDev/fastwarden
-cd fastwarden
-```
+Download the package for your distribution from the [releases](https://github.com/DavidutzDev/fastwarden/releases), all for x86_64. `SHA256SUMS` there has the checksum of each one.
 
 ### Debian, Ubuntu and derivatives
 
 Debian 13, Ubuntu 24.04 or newer:
 
 ```sh
-sudo apt install build-essential
-sudo apt build-dep ./packaging
-packaging/package.sh debian
-sudo apt install ./dist/fastwarden_*.deb
+sudo apt install ./fastwarden_*_amd64.deb
 ```
 
 ### Arch Linux and derivatives
 
 ```sh
-sudo pacman -S --needed base-devel git cargo cmake
-packaging/package.sh arch
-sudo pacman -U dist/fastwarden-*.pkg.tar.zst
+sudo pacman -U fastwarden-*-x86_64.pkg.tar.zst
 ```
 
 ### Fedora and derivatives
 
 ```sh
-sudo dnf install rpm-build dnf-plugins-core
-sudo dnf builddep packaging/fedora/fastwarden.spec
-packaging/package.sh fedora
-sudo dnf install ./dist/fastwarden-*.rpm
+sudo dnf install ./fastwarden-*.x86_64.rpm
 ```
 
 ### NixOS
@@ -142,7 +129,14 @@ The flake has a package, a home-manager module and a NixOS module:
 
 ### Build from scratch
 
-You need [rustup](https://rustup.rs), a C and C++ compiler, CMake, pkg-config, a static glibc, and the development files of fontconfig, freetype, wayland and libxkbcommon.
+```sh
+git clone https://github.com/DavidutzDev/fastwarden
+cd fastwarden
+```
+
+With Docker, `packaging/container.sh debian`, `arch` or `fedora` builds that package into `dist/`, on any distribution.
+
+Without it, you need [rustup](https://rustup.rs), a C and C++ compiler, CMake, pkg-config, a static glibc, and the development files of fontconfig, freetype, wayland and libxkbcommon.
 
 ```sh
 packaging/compile.sh
@@ -157,7 +151,7 @@ The NixOS setup above does this for you. On the others:
 systemctl --user enable --now fastwarden.service
 ```
 
-Before you turn on the SSH agent, turn off the one in the official app if both use the same socket. [packaging/README.md](packaging/README.md) has the details, and builds any of these packages in a container.
+Before you turn on the SSH agent, turn off the one in the official app if both use the same socket. [packaging/README.md](packaging/README.md) has the details.
 
 ## Wiki
 
