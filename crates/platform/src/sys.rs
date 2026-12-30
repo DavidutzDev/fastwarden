@@ -32,23 +32,3 @@ pub fn peer_pidfd(socket: impl AsFd) -> io::Result<OwnedFd> {
     // SAFETY: the call succeeded, so `fd` is a new descriptor that nobody else owns.
     Ok(unsafe { OwnedFd::from_raw_fd(fd) })
 }
-
-/// Keeps `buffer` out of swap and out of core dumps, as far as the limits allow.
-pub fn lock_memory(buffer: &[u8]) -> io::Result<()> {
-    if buffer.is_empty() {
-        return Ok(());
-    }
-    let start = buffer.as_ptr().cast_mut().cast::<c_void>();
-    // SAFETY: the range is a live allocation, and locking does not change its contents.
-    unsafe { rustix::mm::mlock(start, buffer.len()) }?;
-    Ok(())
-}
-
-/// Undoes [`lock_memory`].
-pub fn unlock_memory(buffer: &[u8]) {
-    if !buffer.is_empty() {
-        let start = buffer.as_ptr().cast_mut().cast::<c_void>();
-        // SAFETY: as in `lock_memory`.
-        let _ = unsafe { rustix::mm::munlock(start, buffer.len()) };
-    }
-}

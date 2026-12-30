@@ -113,6 +113,7 @@ in
         RestartSec = 5;
         Slice = "app-graphical.slice";
         LimitCORE = 0;
+        MemorySwapMax = 0;
         NoNewPrivileges = true;
         RestrictSUIDSGID = true;
         LockPersonality = true;

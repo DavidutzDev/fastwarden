@@ -1,11 +1,7 @@
-//! Keeping keys out of core dumps, debuggers and swap.
-
-use std::{fmt, ops::Deref};
+//! Keeping keys out of core dumps and debuggers. Keeping them out of swap is up
+//! to the systemd unit: the usual memlock limit is too low for the program itself.
 
 use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
-use zeroize::{Zeroize, Zeroizing};
-
-use crate::sys;
 
 /// How other programs of the same user are kept from reading our memory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,96 +49,9 @@ fn forbid_core_dumps() -> std::io::Result<()> {
     )?)
 }
 
-/// Bytes that are kept out of swap where the memlock limit allows, and wiped on
-/// drop. The buffer never grows, so no copy is left behind.
-pub struct LockedBytes {
-    /// Larger than the secret, so that the pages it lies on hold nothing else.
-    /// The kernel locks whole pages and does not count: unlocking a page that
-    /// another secret shares would expose that secret to swap.
-    buffer: Zeroizing<Vec<u8>>,
-    start: usize,
-    len: usize,
-    locked: bool,
-}
-
-impl LockedBytes {
-    /// Copies `bytes`. The caller wipes the original.
-    pub fn new(bytes: &[u8]) -> Self {
-        let page = rustix::param::page_size();
-        let span = bytes.len().next_multiple_of(page);
-        let mut buffer = Zeroizing::new(vec![0; span + page]);
-        let start = buffer.as_ptr().align_offset(page);
-        // Locked before the secret is written.
-        let locked = !bytes.is_empty() && sys::lock_memory(&buffer[start..start + span]).is_ok();
-        buffer[start..start + bytes.len()].copy_from_slice(bytes);
-        Self {
-            buffer,
-            start,
-            len: bytes.len(),
-            locked,
-        }
-    }
-
-    /// False when the memlock limit was too low. The bytes still get wiped.
-    pub fn is_locked(&self) -> bool {
-        self.locked
-    }
-}
-
-impl Deref for LockedBytes {
-    type Target = [u8];
-
-    fn deref(&self) -> &[u8] {
-        &self.buffer[self.start..self.start + self.len]
-    }
-}
-
-impl Drop for LockedBytes {
-    fn drop(&mut self) {
-        // Wiped while it is still locked.
-        self.buffer.as_mut_slice().zeroize();
-        if self.locked {
-            let span = self.len.next_multiple_of(rustix::param::page_size());
-            sys::unlock_memory(&self.buffer[self.start..self.start + span]);
-        }
-    }
-}
-
-impl fmt::Debug for LockedBytes {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("LockedBytes(***)")
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn locked_kib() -> u64 {
-        let status = std::fs::read_to_string("/proc/self/status").unwrap();
-        let line = status
-            .lines()
-            .find_map(|l| l.strip_prefix("VmLck:"))
-            .unwrap();
-        line.trim().trim_end_matches(" kB").parse().unwrap()
-    }
-
-    #[test]
-    fn locks_whole_pages_and_gives_them_back() {
-        let before = locked_kib();
-        let secret = LockedBytes::new(&[7; 5000]);
-        assert_eq!(*secret, [7; 5000]);
-        assert!(secret.is_locked());
-        assert_eq!(locked_kib(), before + 8);
-        assert_eq!(format!("{secret:?}"), "LockedBytes(***)");
-        drop(secret);
-        assert_eq!(locked_kib(), before);
-    }
-
-    #[test]
-    fn empty_is_fine() {
-        assert!(LockedBytes::new(&[]).is_empty());
-    }
 
     /// Runs in a child, because the setting cannot be undone for the test process.
     #[test]

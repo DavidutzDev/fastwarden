@@ -12,6 +12,8 @@ Slice=app-graphical.slice
 
 # The keys are in this process.
 LimitCORE=0
+# Swap would write keys and opened items to the disk.
+MemorySwapMax=0
 NoNewPrivileges=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
