@@ -1,4 +1,4 @@
-# Maintainer: The Fastwarden contributors
+# Maintainer: David Gheghea <david.gheghea@unxwares.com>
 # packaging/package.sh arch builds it from the repository.
 
 pkgname=fastwarden

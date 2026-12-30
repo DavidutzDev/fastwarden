@@ -65,5 +65,5 @@ DESTDIR=%{buildroot} PREFIX=%{_prefix} LIBEXECDIR=%{_libexecdir} packaging/insta
 %{_datadir}/icons/hicolor/*/apps/org.fastwarden.Fastwarden*.svg
 
 %changelog
-* Wed Dec 30 2026 The Fastwarden contributors - 0.1.0-1
+* Wed Dec 30 2026 David Gheghea <david.gheghea@unxwares.com> - 0.1.0-1
 - First version

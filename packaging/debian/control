@@ -1,7 +1,7 @@
 Source: fastwarden
 Section: utils
 Priority: optional
-Maintainer: The Fastwarden contributors <noreply@fastwarden.invalid>
+Maintainer: David Gheghea <david.gheghea@unxwares.com>
 Build-Depends:
  debhelper-compat (= 13),
  rustup,
