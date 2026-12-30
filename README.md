@@ -1,48 +1,86 @@
-# Fastwarden
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/hero-light.webp">
+    <img src="docs/images/hero-dark.webp" alt="Fastwarden. Your Bitwarden vault, native on Linux.">
+  </picture>
+</h1>
 
-A native Linux desktop client for Bitwarden-compatible servers, written in Rust
-with GPUI. It replaces the Electron app: one process holds the vault, serves the
-SSH agent and the browser extension, and opens a window when you ask for one.
+<p align="center">
+  <a href="#why-fastwarden">Why</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#keybinds">Keybinds</a> ·
+  <a href="docs/ARCHITECTURE.md">How it works</a>
+</p>
 
-It is made for Vaultwarden, bitwarden.com, bitwarden.eu and self-hosted Bitwarden.
-Only Vaultwarden 1.38.0 has been tested so far, and nobody has completed a sign-in
-with the real Duo service or a YubiKey code.
+Fastwarden is a password manager for the Linux desktop. It opens the vault you already have on Vaultwarden, bitwarden.com, bitwarden.eu or your own Bitwarden server, and it replaces the official Electron app.
 
-Fastwarden is an independent project. Bitwarden, Inc. does not make or endorse it.
+One process holds the vault, serves your SSH keys and unlocks the browser extension. The window only exists while you look at it.
 
-![The vault](docs/images/vault.png)
+> [!NOTE]
+> Fastwarden is young, at version 0.1.0. So far it has been tested against Vaultwarden 1.38.0. The Duo and YubiKey sign-ins are written, and nobody has completed one with the real thing yet.
 
-## What it does
+## Why Fastwarden
 
-**Vault.** Logins, cards, identities, notes, SSH keys, bank accounts, driver's
-licenses and passports. Folders, collections, organizations, attachments,
-archive, trash, password history, custom fields, authenticator codes, and
-re-prompt for the master password. It works offline with the last synced vault.
+### An app, not a web page in a window
 
-**Accounts.** Several at once. Sign in with the master password, another device,
-single sign-on or a trusted device, with every two-step method Bitwarden has.
-Unlock with the master password, a PIN, or the system password or fingerprint
-through polkit.
+The official desktop app is a website that ships with its own browser. Fastwarden is compiled Rust, and draws its interface on the GPU with [GPUI](https://www.gpui.rs), the toolkit of the Zed editor.
 
-**Send, generator, import and export, reports.** Text and file Sends. Passwords,
-passphrases, usernames and forwarded email addresses. 72 import formats. Export
-to JSON, encrypted JSON, CSV and ZIP. Reports on reused, weak, exposed,
-unencrypted and incomplete logins, and on missing two-step sign-in.
+- **It stays out of the way.** Locked in the background, it uses 43 MB of memory.
+- **It belongs to a Wayland desktop.** It has a tray icon, a systemd user service and commands you can bind to keys. It locks when the screen locks or the computer sleeps.
+- **You already know it.** The layout is the one of the official app, so everything is where you expect it.
+- **It works offline.** The last synced vault stays on disk, encrypted.
 
-**SSH agent.** `ssh`, `git` and commit signing use the keys in the vault. Each use
-asks, and shows the program, the server and whether the request came through a
-forwarded agent.
+### Careful with what it holds
 
-**Browser extension.** The official Bitwarden extension unlocks through Fastwarden. polkit
-confirms every unlock, so this needs `systemUnlock` below.
+- **The other programs you run can't read its memory**, and a crash doesn't leave your keys in a core dump.
+- **Nothing goes to swap** when it runs as the systemd service.
+- **The clipboard clears itself** after you copy a password.
+- **It asks, and says who is asking.** The browser needs your yes for every unlock, and so does an SSH key for every use, unless you allow it until the vault locks.
 
-**Desktop.** Wayland, a tray icon, a systemd user service, a quick search window
-with auto-type, and locking on idle, sleep or screen lock. The clipboard clears
-itself.
+## Sign in anywhere
+
+![The fill window over a sign-in page, with the matching login first](docs/images/fill.webp)
+
+Browser extensions miss fields, and they stop at the edge of the browser. `fastwarden --fill` types the login like a keyboard does, so it works in any site, app or terminal.
+
+Put the cursor in the username field and press your shortcut. On Hyprland, Sway and similar desktops, the login that fits the window's title comes first. Enter types the username, Tab and the password. You press Enter to sign in yourself.
+
+A page chooses its own title, and Fastwarden can't see its address. Check the address bar before you type a password.
+
+## SSH keys that ask first
+
+![The question for ssh, with the key, the program, the server and the user](docs/images/ssh.webp)
+
+`ssh`, `git` and commit signing use the keys in your vault, and no private key has to be in `~/.ssh`. Each request shows the program, the server and the user, and tells you when it came through a forwarded agent.
+
+## Your colors
+
+![One window cut into seven of the built-in themes](docs/images/themes.webp)
+
+Catppuccin Mocha and Latte follow your desktop's dark and light setting. Cobalt, Brass, Nord, Tokyo Night, Rosé Pine and Gruvbox are built in too. A theme is a small JSON file in `~/.config/fastwarden/themes/`, and changes show as you save it.
+
+## Features
+
+| | |
+| --- | --- |
+| **Vault** | Logins, cards, identities, notes, SSH keys, bank accounts, driver's licenses and passports. Folders, collections, organizations, attachments, custom fields, password history, archive and trash. |
+| **One-time codes** | Next to the password, with the time that is left. |
+| **Accounts** | Several at once. Sign in with the master password, another device, single sign-on or a trusted device, with every two-step method Bitwarden has. |
+| **Unlock** | Master password, PIN, or your system password or fingerprint through polkit. |
+| **Browser** | The official Bitwarden extension unlocks through Fastwarden. |
+| **Quick search** | A small window to find, copy or type a login. |
+| **Generator** | Passwords, passphrases, usernames and forwarded email addresses. |
+| **Send** | Text and files, with a password, an expiry date and a limit on views. |
+| **Reports** | Reused, weak, exposed, unencrypted and incomplete logins, and sites where two-step sign-in is off. |
+| **Import and export** | 72 import formats. Export to JSON, encrypted JSON, CSV and ZIP. |
+| **Languages** | English and French. |
 
 ## Install
 
-With Nix and home-manager:
+### Nix and NixOS
+
+The flake has a package, a home-manager module and a NixOS module:
 
 ```nix
 {
@@ -56,62 +94,72 @@ With Nix and home-manager:
     sshAgent.enable = true;   # sets SSH_AUTH_SOCK
   };
 
-  # In the NixOS configuration, to unlock Fastwarden or the browser extension with the
-  # system password or a fingerprint:
+  # In the NixOS configuration, to unlock with the system password or a
+  # fingerprint. The browser extension needs it too.
   imports = [ inputs.fastwarden.nixosModules.default ];
   programs.fastwarden.systemUnlock = true;
 }
 ```
 
-Other distributions: see [packaging/README.md](packaging/README.md) for the
-files to install. Then `systemctl --user enable --now fastwarden.service`.
+### Other distributions
 
-Do not run the SSH agents of Fastwarden and of the official app on the same socket.
+Build it from source, then follow [packaging/README.md](packaging/README.md), which lists each file and where it goes.
 
-## Shortcuts from the desktop
-
-Bind these in Hyprland, Sway or any other desktop:
-
-```
-fastwarden                 show the window
-fastwarden --quick-access  search, copy or type a login into the current window
-fastwarden --fill          the same, but Enter types the login
-fastwarden --lock-all      lock every account
+```sh
+systemctl --user enable --now fastwarden.service
 ```
 
-`--fill` works in every program, with or without a browser extension. Put the cursor
-in the username field and press Enter to type the username, Tab and the password.
-Ctrl+U, Ctrl+P and Ctrl+T type only the username, the password or the code. Nothing
-presses Enter for you.
+Before you turn on the SSH agent, turn off the one in the official app if both use the same socket.
 
-On Hyprland, Sway and similar desktops, the logins that fit the title of the current
-window come first. A page chooses its own title, and Fastwarden does not see its
-address. Check the address bar before you type a password.
+## Keybinds
 
-`fastwarden --help` lists the rest.
+Fastwarden has a command for each thing you may want on a key. Bind them in Hyprland, Sway or any other desktop:
 
-## Build
+| Command | What it does |
+| --- | --- |
+| `fastwarden` | Shows the window |
+| `fastwarden --fill` | Finds a login and types it into the current window |
+| `fastwarden --quick-access` | Finds a login to copy or type |
+| `fastwarden --lock-all` | Locks every account |
 
+In Hyprland, for example:
+
+```ini
+bind = SUPER SHIFT, slash, exec, fastwarden --fill
 ```
-nix develop
-cargo run -p fastwarden --features demo -- --demo   # invented data, no server
-cargo test --workspace --features fastwarden/demo
-cargo test -p fastwarden-core --test live -- --ignored   # against a private Vaultwarden
+
+In the fill window, <kbd>Enter</kbd> types the whole login, <kbd>Ctrl</kbd>+<kbd>U</kbd> the username, <kbd>Ctrl</kbd>+<kbd>P</kbd> the password and <kbd>Ctrl</kbd>+<kbd>T</kbd> the one-time code. `fastwarden --help` lists every command.
+
+## What it doesn't do
+
+- **Sign in to Bitwarden with a passkey.** Only Bitwarden's web vault can. Passkeys saved in your items are kept.
+- **Hide from screenshots.** Wayland has no way for a program to ask for it.
+- **Read a security key itself for two-step sign-in.** That step opens in your browser.
+
+## Working on Fastwarden
+
+Everything runs from the dev shell, `nix develop`:
+
+```sh
+cargo run -p fastwarden --features demo -- --demo         # an invented vault, no server
+cargo test --workspace --features fastwarden/demo         # the tests
+cargo test -p fastwarden-core --test live -- --ignored    # against a private Vaultwarden
 ```
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the crates and the rules,
-[DESIGN.md](DESIGN.md) the interface.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the crates and the rules between them.
+- [DESIGN.md](DESIGN.md) is the brief for the interface.
+- [docs/browser-integration.md](docs/browser-integration.md) describes how the extension talks to Fastwarden.
+- `tools/pictures` takes the screenshots on this page and draws the pictures.
 
-## Differences from the official app
+## Credits
 
-- Signing in with a passkey works only in Bitwarden's web vault, so Fastwarden does
-  not offer it. Passkeys saved in items are kept.
-- Wayland has no way for a program to hide itself from screenshots, so there is
-  no such setting.
-- A security key for two-step sign-in is used through the browser.
+- [Bitwarden](https://bitwarden.com) for the service and its open formats, and [Vaultwarden](https://github.com/dani-garcia/vaultwarden) for a server anyone can run.
+- [GPUI](https://www.gpui.rs), by Zed Industries, draws the interface.
+- [Spotifast](https://github.com/crmne/spotifast) showed how good a native port can feel. Its theme files work in Fastwarden.
+- [Catppuccin](https://catppuccin.com) for the default colors, [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) for the text, and [Phosphor](https://phosphoricons.com) for the icons.
 
 ## License
 
-[MPL-2.0](LICENSE). The code was written from the documented and observed formats,
-without code from Bitwarden or Vaultwarden. The fonts are Inter and JetBrains Mono
-(OFL-1.1), the icons Phosphor (MIT). `assets/licenses.txt` lists every dependency.
+[MPL-2.0](LICENSE). Fastwarden was written from the documented and observed formats, without code from Bitwarden or Vaultwarden. `assets/licenses.txt` lists every dependency.
+
+Fastwarden is an independent project. Bitwarden, Inc. does not make or endorse it.

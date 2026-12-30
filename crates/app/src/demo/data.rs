@@ -614,6 +614,17 @@ pub fn vault(extra: usize) -> Vault {
     b.vault
 }
 
+/// Without the items that are there to test the layout.
+pub fn tour() -> Vault {
+    let mut vault = vault(0);
+    vault.ciphers.retain(|cipher| {
+        !cipher.name.is_empty()
+            && !cipher.name.starts_with("Service ")
+            && !cipher.name.starts_with("A login with")
+    });
+    vault
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

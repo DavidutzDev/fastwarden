@@ -29,6 +29,9 @@ use tokio::sync::broadcast;
 pub enum Scene {
     #[default]
     Vault,
+    /// The vault without the items that test the layout, and with the SSH agent on.
+    /// For the pictures in the README.
+    Tour,
     SignIn,
     Locked,
     Empty,
@@ -49,6 +52,7 @@ impl Scene {
     pub fn named(name: &str) -> Option<Self> {
         Some(match name {
             "vault" => Self::Vault,
+            "tour" => Self::Tour,
             "sign-in" => Self::SignIn,
             "locked" => Self::Locked,
             "empty" => Self::Empty,
@@ -102,17 +106,25 @@ impl Demo {
                     account.premium = false;
                 }
             }
-            Scene::Vault | Scene::Empty | Scene::Request | Scene::Policy | Scene::NoSend => {}
+            Scene::Vault
+            | Scene::Tour
+            | Scene::Empty
+            | Scene::Request
+            | Scene::Policy
+            | Scene::NoSend => {}
         }
-        let vault = if scene == Scene::Empty {
-            Vault::default()
-        } else {
-            data::vault(extra_items)
+        let vault = match scene {
+            Scene::Empty => Vault::default(),
+            Scene::Tour => data::tour(),
+            _ => data::vault(extra_items),
         };
         let state = State {
             accounts,
             vault: Arc::new(vault),
-            settings: AppSettings::default(),
+            settings: AppSettings {
+                ssh_agent: scene == Scene::Tour,
+                ..AppSettings::default()
+            },
             offline: scene == Scene::Offline,
             pins: 5,
             signing_in: String::new(),

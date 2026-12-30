@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- The README's pictures, one per #name. render.sh draws them. The colors and the
+     shield are those of DESIGN.md, and the slices lean like the shield does. -->
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: Inter; src: url(../../assets/fonts/Inter-Regular.ttf); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(../../assets/fonts/Inter-SemiBold.ttf); }
+  @font-face { font-family: Inter; font-weight: 700; src: url(../../assets/fonts/Inter-Bold.ttf); }
+  @font-face { font-family: Mono; src: url(../../assets/fonts/JetBrainsMono-Medium.ttf); }
+  :root { --back: #181825; --shape: #1e1e2e; --line: #45475a; --text: #cdd6f4;
+    --second: #a9b1cf; --accent: #cba6f7; }
+  .light { --back: #e6e9ef; --shape: #dce0e8; --line: #bcc0cc; --text: #3a3d54;
+    --second: #4c4f69; --accent: #7a35d6; }
+  html, body { margin: 0; background: transparent; }
+  section { display: none; position: relative; overflow: hidden; width: 1200px;
+    border-radius: 20px; background: var(--back); color: var(--text); font: 22px/1.45 Inter; }
+  section.on { display: block; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 66px; line-height: 1.08; letter-spacing: -0.025em; }
+  h2 { font-size: 42px; line-height: 1.12; letter-spacing: -0.02em; }
+  p { color: var(--second); }
+  .shot { position: absolute; border-radius: 12px; border: 1px solid var(--line);
+    background-repeat: no-repeat; box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); }
+  .light .shot { box-shadow: 0 24px 60px rgb(60 60 90 / 0.22); }
+  .shield { position: absolute; fill: var(--shape); }
+
+  #hero { height: 860px; }
+  #hero .shield { width: 900px; right: -120px; top: -40px; }
+  #hero .name { position: absolute; left: 60px; top: 52px; display: flex; align-items: center;
+    gap: 14px; font-weight: 700; font-size: 28px; }
+  #hero .name svg { width: 46px; fill: var(--accent); }
+  #hero h1 { position: absolute; left: 60px; top: 126px; }
+  #hero p { position: absolute; right: 60px; top: 140px; width: 300px; }
+  #hero .shot { left: 60px; top: 312px; width: 1078px; height: 674px; background-size: 100%; }
+
+  #fill, #ssh { height: 580px; }
+  #fill .words { position: absolute; left: 60px; top: 60px; width: 300px; }
+  #ssh .words { position: absolute; right: 50px; top: 60px; width: 330px; }
+  .words p { margin-top: 20px; }
+  .keys { display: flex; gap: 8px; margin-top: 30px; }
+  kbd { font: 18px Mono; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 12px; background: var(--shape); }
+  #fill .shot { left: 405px; top: 60px; width: 860px; height: 600px;
+    background-size: 1094px; background-position: -30px -70px; }
+  /* The question is nearer to the command than on the screen, where it is centered. */
+  #ssh .terminal { left: -20px; top: 60px; width: 780px; height: 580px; background-color: #181825; }
+  #ssh .command { position: absolute; inset: 0 0 auto; height: 64px;
+    background-size: 1240px; background-position: 40px 0; background-repeat: no-repeat; }
+  #ssh .question { left: 330px; top: 128px; width: 368px; height: 444px; border: 0;
+    background-size: 1100px; background-position: -381px -137px; }
+
+  #themes { height: 750px; background: transparent; border-radius: 0; }
+  #themes .window { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; }
+  #themes .slice { position: absolute; inset: 0; background-size: 1200px; }
+</style>
+
+<svg width="0" height="0" style="position: absolute">
+  <symbol id="shield" viewBox="20 18 90 90">
+    <path transform="translate(11.5 0) skewX(-12)" fill-rule="evenodd" d="M64 25L96 35V64C96 84 83 96 64 104C45 96 32 84 32 64V63H44V53H32V48H48V38H32V35ZM61.5 64.5A11 11 0 1 1 72.5 64.5L77 83H57Z" />
+  </symbol>
+</svg>
+
+<section id="hero">
+  <svg class="shield" viewBox="0 0 90 90"><use href="#shield" /></svg>
+  <div class="name"><svg viewBox="0 0 90 90"><use href="#shield" /></svg>Fastwarden</div>
+  <h1>Your Bitwarden vault,<br />native on Linux.</h1>
+  <p>Written in Rust and drawn on the GPU. No Electron, no browser engine.</p>
+  <div class="shot"></div>
+</section>
+
+<section id="fill">
+  <div class="words">
+    <h2>Sign in to any window</h2>
+    <p>One shortcut finds the login that fits the window. Enter types it in.</p>
+    <div class="keys"><kbd>fastwarden --fill</kbd></div>
+  </div>
+  <div class="shot"></div>
+</section>
+
+<section id="ssh">
+  <div class="shot terminal"><div class="command"></div></div>
+  <div class="shot question"></div>
+  <div class="words">
+    <h2>Your keys ask before they sign</h2>
+    <p>See which program wants the key, and for which server. Then allow it once, or until the vault locks.</p>
+  </div>
+</section>
+
+<section id="themes"><div class="window"></div></section>
+
+<script>
+  const [name, look, shots] = location.hash.slice(1).split(",");
+  const url = (file) => `url("${shots}/${file}.png")`;
+  const section = document.getElementById(name);
+  section.classList.add("on", look);
+  const shot = section.querySelector(".shot");
+  if (name === "hero")
+    shot.style.backgroundImage = url(look === "light" ? "catppuccin-latte" : "catppuccin-mocha");
+  if (name === "fill") shot.style.backgroundImage = url(name);
+  if (name === "ssh")
+    for (const part of section.querySelectorAll(".command, .question"))
+      part.style.backgroundImage = url(name);
+  if (name === "themes") {
+    const files = ["catppuccin-mocha", "catppuccin-latte", "cobalt", "brass-light", "nord",
+      "gruvbox-light", "rose-pine"];
+    // One window, cut into slices with the shield's lean of 12 degrees.
+    const width = 1200, height = 750, lean = Math.tan((12 * Math.PI) / 180) * height;
+    const step = (width + lean) / files.length;
+    files.forEach((file, at) => {
+      const slice = document.createElement("div");
+      slice.className = "slice";
+      slice.style.backgroundImage = url(file);
+      const left = at * step, right = left + step + 1;
+      slice.style.clipPath =
+        `polygon(${left}px 0, ${right}px 0, ${right - lean}px 100%, ${left - lean}px 100%)`;
+      section.querySelector(".window").append(slice);
+    });
+  }
+</script>

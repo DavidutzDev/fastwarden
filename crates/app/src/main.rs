@@ -68,7 +68,7 @@ goes to the sign-in that waits for it.
   --theme NAME       Use this theme, whatever the settings say
   --language CODE    en or fr
   --demo [SCENE]     Invented data, in builds with the `demo` feature.
-                     SCENE: vault, sign-in, locked, empty, offline, failed,
+                     SCENE: vault, tour, sign-in, locked, empty, offline, failed,
                      request, policy, limited, no-send
   --items N          With --demo, N more items
   --version
