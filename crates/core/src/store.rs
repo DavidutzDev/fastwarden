@@ -12,7 +12,7 @@ use fastwarden_model::{OffsetDateTime, Secret, Uuid};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{AccountId, AccountSettings, Error, Result, Server};
+use crate::{AccountId, Error, LockSettings, Result, Server};
 
 /// `accounts.json`: what belongs to this installation and not to one account.
 #[derive(Clone, Serialize, Deserialize)]
@@ -50,7 +50,7 @@ pub struct AccountFile {
     pub premium: bool,
     pub signed_out: bool,
     pub last_sync: Option<OffsetDateTime>,
-    pub settings: AccountSettings,
+    pub settings: LockSettings,
     /// How the master password opens `user_key`, in the server's form.
     pub kdf: Value,
     pub salt: Option<String>,

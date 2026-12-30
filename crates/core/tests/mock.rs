@@ -1481,7 +1481,7 @@ fn the_keyring_holds_the_keys() {
     // Nobody can type a password first, so the entry is the key.
     wait(engine.set_system_unlock(true)).unwrap();
     assert_eq!(system_unlock_entry(id).unwrap(), *key);
-    engine.update_account_settings(|settings| settings.password_on_restart = false);
+    engine.update_lock_settings(|settings| settings.password_on_restart = false);
     wait(engine.lock(id)).unwrap();
     assert_eq!(engine.active().unwrap().state, LockState::Locked);
     wait(engine.unlock_with_system(id)).unwrap();
@@ -1499,7 +1499,7 @@ fn the_keyring_holds_the_keys() {
     );
 
     // "Never" stays open over a restart, and stops doing so.
-    engine.update_account_settings(|settings| settings.timeout = Timeout::Never);
+    engine.update_lock_settings(|settings| settings.timeout = Timeout::Never);
     until("the key in the keyring", || {
         stored().contains("\"stays_unlocked\":true")
     });
@@ -1508,7 +1508,7 @@ fn the_keyring_holds_the_keys() {
     until("the account opens itself", || {
         engine.active().unwrap().state == LockState::Unlocked
     });
-    engine.update_account_settings(|settings| settings.timeout = Timeout::Minutes(15));
+    engine.update_lock_settings(|settings| settings.timeout = Timeout::Minutes(15));
     until("the key is gone", || {
         !stored().contains("\"stays_unlocked\":true")
     });
@@ -1587,7 +1587,7 @@ fn the_keyring_alone_does_not_open_the_vault() {
     opens(&engine);
 
     // Without the password at each start, the keyring needs the key itself.
-    engine.update_account_settings(|settings| settings.password_on_restart = false);
+    engine.update_lock_settings(|settings| settings.password_on_restart = false);
     until("the key is in the keyring", || offered(&engine));
     assert_eq!(system_unlock_entry(id).unwrap(), raw);
     drop(engine);
@@ -1596,7 +1596,7 @@ fn the_keyring_alone_does_not_open_the_vault() {
     assert_eq!(*engine.user_key(id).unwrap(), raw);
 
     // And back: the key leaves the keyring.
-    engine.update_account_settings(|settings| settings.password_on_restart = true);
+    engine.update_lock_settings(|settings| settings.password_on_restart = true);
     until("the key left the keyring", || offered(&engine));
     assert_ne!(system_unlock_entry(id).unwrap(), raw);
     opens(&engine);
@@ -1612,4 +1612,46 @@ fn the_keyring_alone_does_not_open_the_vault() {
     wait(engine.set_system_unlock(false)).unwrap();
     assert!(system_unlock_entry(id).is_none());
     wait(engine.remove_account(id)).unwrap();
+}
+
+#[test]
+fn all_accounts_lock_the_same_way() {
+    let mock = Mock::start(|_, _| None);
+    let paths = mock.paths("one");
+    std::fs::create_dir_all(&paths.data).unwrap();
+    let file = |id: Uuid| paths.data.join(format!("{id}.json"));
+    let read = |id| -> Value { serde_json::from_slice(&std::fs::read(file(id)).unwrap()).unwrap() };
+    let (loose, strict) = (Uuid::from_u128(1), Uuid::from_u128(2));
+
+    // As they were when each account had its own.
+    for (id, timeout, password_on_restart) in [
+        (loose, json!("Never"), false),
+        (strict, json!({ "Minutes": 5 }), true),
+    ] {
+        let account = json!({
+            "id": id, "email": "a@example.org", "pin_envelope": "on disk",
+            "settings": { "timeout": timeout, "password_on_restart": password_on_restart },
+        });
+        std::fs::write(file(id), account.to_string()).unwrap();
+    }
+    let index =
+        json!({ "device": Uuid::from_u128(3), "accounts": [loose, strict], "active": loose });
+    std::fs::write(paths.data.join("accounts.json"), index.to_string()).unwrap();
+
+    let engine = Engine::open_without_keyring(paths.clone()).unwrap();
+    let shared = engine.lock_settings();
+    assert_eq!(shared.timeout, Timeout::Minutes(5));
+    assert!(shared.password_on_restart);
+
+    engine.update_lock_settings(|settings| settings.timeout = Timeout::OnSleep);
+    for id in [loose, strict] {
+        let settings = &read(id)["settings"];
+        assert_eq!(settings["timeout"], "OnSleep");
+        assert_eq!(settings["password_on_restart"], true);
+        // The password has to come first now, so no PIN may open it from the disk.
+        assert_eq!(read(id)["pin_envelope"], Value::Null);
+    }
+    drop(engine);
+    let engine = Engine::open_without_keyring(paths.clone()).unwrap();
+    assert_eq!(engine.lock_settings().timeout, Timeout::OnSleep);
 }

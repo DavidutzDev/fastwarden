@@ -557,10 +557,7 @@ impl Inner {
             id,
             email: pending.email.clone(),
             server: pending.server.clone(),
-            settings: old
-                .as_ref()
-                .map(|old| old.settings.clone())
-                .unwrap_or_default(),
+            settings: self.lock_settings(),
             keys: key_material(&pending.answer),
             login_email: pending.email.clone(),
             login_kdf: match (&pending.master, &old) {

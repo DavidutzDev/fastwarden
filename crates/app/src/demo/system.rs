@@ -3,7 +3,7 @@
 use std::{sync::Arc, time::Duration};
 
 use fastwarden_core::{
-    AccountId, AccountSettings, Device, Error, Event, KdfChoice, KeyRecipient, LockState,
+    AccountId, Device, Error, Event, KdfChoice, KeyRecipient, LockSettings, LockState,
     LoginRequest, RecipientKind, Result, SystemEvent, Timeout,
     model::{OffsetDateTime, Secret, Uuid, Vault},
 };
@@ -26,16 +26,16 @@ pub const KEY_FINGERPRINT: &str = "SHA256:DM+Ah2o/gyO+W69LiCoiiACUWLqHzWShvjB73Y
 
 /// Part of the demo's state.
 pub struct State {
-    settings: AccountSettings,
+    settings: LockSettings,
     pending: Vec<LoginRequest>,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            settings: AccountSettings {
+            settings: LockSettings {
                 timeout: Timeout::Minutes(15),
-                ..AccountSettings::default()
+                ..LockSettings::default()
             },
             pending: vec![LoginRequest {
                 id: Uuid::from_u128(9_001),
@@ -77,11 +77,11 @@ impl Demo {
         let _ = self.lock_all().await;
     }
 
-    pub fn account_settings(&self) -> AccountSettings {
+    pub fn lock_settings(&self) -> LockSettings {
         self.state().system.settings.clone()
     }
 
-    pub fn update_account_settings(&self, change: impl FnOnce(&mut AccountSettings)) {
+    pub fn update_lock_settings(&self, change: impl FnOnce(&mut LockSettings)) {
         change(&mut self.state().system.settings);
         self.tell(Event::Settings);
     }

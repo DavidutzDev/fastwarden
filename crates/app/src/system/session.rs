@@ -67,29 +67,25 @@ impl Session {
         session
     }
 
-    /// Watches for the times that the unlocked accounts lock after.
+    /// Watches for the time that unlocked accounts lock after.
     fn follow(&mut self, cx: &mut Context<Self>) {
         let shell = self.shell.read(cx);
-        let wanted: Vec<Duration> = shell
+        let unlocked = shell
             .accounts
             .iter()
-            .filter(|account| account.state == LockState::Unlocked)
-            .filter_map(
-                |account| match shell.backend.account_settings_of(account.id).timeout {
-                    Timeout::OnSystemIdle => Some(SYSTEM_IDLE),
-                    Timeout::Minutes(minutes) => {
-                        Some(Duration::from_secs(u64::from(minutes.max(1)) * 60))
-                    }
-                    _ => None,
-                },
-            )
-            .collect();
-        self.monitors.retain(|after, _| wanted.contains(after));
-        for after in wanted {
-            if let Entry::Vacant(slot) = self.monitors.entry(after) {
-                slot.insert(None);
-                self.watch(after, cx);
-            }
+            .any(|account| account.state == LockState::Unlocked);
+        let wanted = match shell.backend.lock_settings().timeout {
+            _ if !unlocked => None,
+            Timeout::OnSystemIdle => Some(SYSTEM_IDLE),
+            Timeout::Minutes(minutes) => Some(Duration::from_secs(u64::from(minutes.max(1)) * 60)),
+            _ => None,
+        };
+        self.monitors.retain(|after, _| wanted == Some(*after));
+        if let Some(after) = wanted
+            && let Entry::Vacant(slot) = self.monitors.entry(after)
+        {
+            slot.insert(None);
+            self.watch(after, cx);
         }
     }
 

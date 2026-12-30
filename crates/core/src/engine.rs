@@ -797,38 +797,31 @@ impl Engine {
             .any(|account| account.live().file.refresh_token.is_some())
     }
 
-    /// Of the active account.
-    pub fn account_settings(&self) -> AccountSettings {
-        self.inner
-            .active()
-            .map(|account| account.live().file.settings.clone())
-            .unwrap_or_default()
+    /// The same for every account.
+    pub fn lock_settings(&self) -> LockSettings {
+        self.inner.lock_settings()
     }
 
-    /// Of any account, or the defaults when there is no such account.
-    pub fn account_settings_of(&self, account: AccountId) -> AccountSettings {
-        self.inner
-            .account(account)
-            .map(|account| account.live().file.settings.clone())
-            .unwrap_or_default()
-    }
-
-    /// Of the active account. Announces `Event::Settings`.
-    pub fn update_account_settings(&self, change: impl FnOnce(&mut AccountSettings)) {
-        let Ok(account) = self.inner.active() else {
-            return;
-        };
-        change(&mut account.live().file.settings);
-        self.inner.place_pin(&account);
-        if let Err(error) = self.inner.save_account(&account) {
-            tracing::warn!("{error}");
+    /// Changes them for every account. Announces `Event::Settings`.
+    pub fn update_lock_settings(&self, change: impl FnOnce(&mut LockSettings)) {
+        let mut settings = self.inner.lock_settings();
+        change(&mut settings);
+        let accounts = self.inner.accounts();
+        for account in &accounts {
+            account.live().file.settings = settings.clone();
+            self.inner.place_pin(account);
+            if let Err(error) = self.inner.save_account(account) {
+                tracing::warn!("{error}");
+            }
         }
         self.inner.emit(Event::Settings);
         self.inner.emit(Event::Accounts);
         let inner = self.inner.clone();
         self.inner.handle().spawn(async move {
-            inner.settle_system_unlock(&account).await;
-            inner.keep_unlocked_key(&account).await;
+            for account in accounts {
+                inner.settle_system_unlock(&account).await;
+                inner.keep_unlocked_key(&account).await;
+            }
         });
     }
 

@@ -164,10 +164,7 @@ impl LockView {
     fn ask_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shell = self.shell.read(cx);
         let wanted = shell.system_unlock
-            && shell
-                .backend
-                .account_settings_of(self.account)
-                .system_unlock_prompt
+            && shell.backend.lock_settings().system_unlock_prompt
             && self
                 .summary(cx)
                 .is_some_and(|account| account.methods.system);

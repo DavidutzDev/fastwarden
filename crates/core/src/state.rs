@@ -206,6 +206,30 @@ impl Open {
     }
 }
 
+/// Gives all accounts the same settings. Before they were shared, each account had
+/// its own. No account gets to stay open longer than it did.
+fn share_lock_settings(files: &mut [AccountFile], active: Option<AccountId>) {
+    let Some(mut shared) = files
+        .iter()
+        .find(|file| Some(file.id) == active)
+        .or(files.first())
+        .map(|file| file.settings.clone())
+    else {
+        return;
+    };
+    for file in files.iter().filter(|file| !file.signed_out) {
+        shared.timeout = policy::limit(shared.timeout, file.settings.timeout);
+        shared.password_on_restart |= file.settings.password_on_restart;
+    }
+    for file in files {
+        if shared.password_on_restart && !file.settings.password_on_restart {
+            // The next unlock with the master password makes it again, in memory.
+            file.pin_envelope = None;
+        }
+        file.settings = shared.clone();
+    }
+}
+
 impl Inner {
     pub fn open(paths: Paths, use_keyring: bool) -> Result<Arc<Self>> {
         for folder in [&paths.data, &paths.cache] {
@@ -262,12 +286,20 @@ impl Inner {
     }
 
     fn load_accounts(self: &Arc<Self>) -> Result<()> {
-        let ids = lock(&self.state).index.accounts.clone();
+        let (ids, active) = {
+            let state = lock(&self.state);
+            (state.index.accounts.clone(), state.index.active)
+        };
+        let mut files = Vec::new();
         for id in ids {
-            let Some(mut file) = store::read::<AccountFile>(&self.account_path(id))? else {
-                continue;
-            };
-            file.id = id;
+            if let Some(mut file) = store::read::<AccountFile>(&self.account_path(id))? {
+                file.id = id;
+                files.push(file);
+            }
+        }
+        share_lock_settings(&mut files, active);
+        for file in files {
+            let id = file.id;
             // The server has all of this, so a damaged copy is only fetched again.
             let vault = store::read(&self.vault_path(id)).unwrap_or_else(|error| {
                 tracing::warn!("{error}, so the vault will be fetched again");
@@ -343,6 +375,14 @@ impl Inner {
             .iter()
             .filter_map(|id| state.accounts.get(id).cloned())
             .collect()
+    }
+
+    /// Every account has the same ones, also those that are signed out.
+    pub fn lock_settings(&self) -> LockSettings {
+        self.accounts()
+            .first()
+            .map(|account| account.live().file.settings.clone())
+            .unwrap_or_default()
     }
 
     pub fn active(&self) -> Result<Arc<Account>> {

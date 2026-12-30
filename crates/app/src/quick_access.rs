@@ -223,7 +223,7 @@ enum Command {
 }
 
 impl Command {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::Vault,
         Self::Generator,
         Self::Send,
@@ -233,6 +233,7 @@ impl Command {
         Self::Sync,
         Self::Lock,
         Self::LockAll,
+        Self::Settings(Section::Account),
         Self::Settings(Section::Security),
         Self::Settings(Section::General),
         Self::Settings(Section::Integrations),

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use fastwarden_core::{
-    AccountId, AccountSettings, Device, KdfChoice, KeyRecipient, LoginRequest, Result, SystemEvent,
+    AccountId, Device, KdfChoice, KeyRecipient, LockSettings, LoginRequest, Result, SystemEvent,
     model::{Secret, Vault},
 };
 use fastwarden_platform::polkit::{Outcome, Polkit};
@@ -60,31 +60,22 @@ impl Backend {
         }
     }
 
-    /// Of the active account.
-    pub fn account_settings(&self) -> AccountSettings {
+    /// The same for every account.
+    pub fn lock_settings(&self) -> LockSettings {
         match self {
-            Self::Engine(engine) => engine.account_settings(),
+            Self::Engine(engine) => engine.lock_settings(),
             #[cfg(feature = "demo")]
-            Self::Demo(demo) => demo.account_settings(),
-            Self::Failed(_) => AccountSettings::default(),
+            Self::Demo(demo) => demo.lock_settings(),
+            Self::Failed(_) => LockSettings::default(),
         }
     }
 
-    /// Of any account, for its timeout.
-    pub fn account_settings_of(&self, account: AccountId) -> AccountSettings {
+    /// For every account.
+    pub fn update_lock_settings(&self, change: impl FnOnce(&mut LockSettings)) {
         match self {
-            Self::Engine(engine) => engine.account_settings_of(account),
+            Self::Engine(engine) => engine.update_lock_settings(change),
             #[cfg(feature = "demo")]
-            Self::Demo(demo) => demo.account_settings(),
-            Self::Failed(_) => AccountSettings::default(),
-        }
-    }
-
-    pub fn update_account_settings(&self, change: impl FnOnce(&mut AccountSettings)) {
-        match self {
-            Self::Engine(engine) => engine.update_account_settings(change),
-            #[cfg(feature = "demo")]
-            Self::Demo(demo) => demo.update_account_settings(change),
+            Self::Demo(demo) => demo.update_lock_settings(change),
             Self::Failed(_) => {}
         }
     }

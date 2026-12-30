@@ -546,7 +546,7 @@ fn items() {
     until("the PIN comes back", || {
         engine.active().unwrap().methods.pin
     });
-    engine.update_account_settings(|settings| settings.password_on_restart = false);
+    engine.update_lock_settings(|settings| settings.password_on_restart = false);
     drop(engine);
     let engine = live.engine("one");
     for left in (0..5).rev() {
@@ -564,8 +564,8 @@ fn items() {
 
     // The timeout.
     wait(engine.unlock_with_password(id, PASSWORD.into())).unwrap();
-    engine.update_account_settings(|settings| settings.timeout = Timeout::OnSleep);
-    assert_eq!(engine.account_settings_of(id).timeout, Timeout::OnSleep);
+    engine.update_lock_settings(|settings| settings.timeout = Timeout::OnSleep);
+    assert_eq!(engine.lock_settings().timeout, Timeout::OnSleep);
     wait(engine.system_event(SystemEvent::ScreenLocked));
     assert!(engine.vault().is_some());
     wait(engine.system_event(SystemEvent::Sleep));

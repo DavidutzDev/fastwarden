@@ -331,10 +331,10 @@ pub enum TimeoutAction {
     SignOut,
 }
 
-/// Kept per account.
+/// When and how to lock. The same for every account, and each keeps a copy.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct AccountSettings {
+pub struct LockSettings {
     pub timeout: Timeout,
     pub timeout_action: TimeoutAction,
     /// Unlock with polkit when the lock screen appears.
@@ -344,7 +344,7 @@ pub struct AccountSettings {
     pub password_on_restart: bool,
 }
 
-impl Default for AccountSettings {
+impl Default for LockSettings {
     fn default() -> Self {
         Self {
             timeout: Timeout::OnRestart,

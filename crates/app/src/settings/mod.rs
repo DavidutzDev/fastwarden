@@ -1,4 +1,5 @@
-//! Settings, of the app and of the account.
+//! Settings. The Account section is about the active account, the others are the
+//! same for every account.
 //!
 //! Each section is a function that gives groups of rows; the page draws one
 //! section, or during a search the rows of all of them that match. Changes go
@@ -6,6 +7,7 @@
 //! no copy of them.
 
 mod about;
+mod account;
 mod dialogs;
 mod general;
 mod integrations;
@@ -40,6 +42,7 @@ use crate::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Section {
     #[default]
+    Account,
     Security,
     General,
     Integrations,
@@ -47,7 +50,8 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
+        Self::Account,
         Self::Security,
         Self::General,
         Self::Integrations,
@@ -56,6 +60,7 @@ impl Section {
 
     pub fn icon(self) -> Icon {
         match self {
+            Self::Account => Icon::User,
             Self::Security => Icon::ShieldCheck,
             Self::General => Icon::Sliders,
             Self::Integrations => Icon::Plugs,
@@ -65,6 +70,7 @@ impl Section {
 
     pub fn label(self) -> SharedString {
         match self {
+            Self::Account => tr!("settings-account"),
             Self::Security => tr!("settings-security"),
             Self::General => tr!("settings-general"),
             Self::Integrations => tr!("settings-integrations"),
@@ -273,6 +279,7 @@ impl SettingsPage {
 
     fn groups(&self, section: Section, width: f32, cx: &Context<Self>) -> Vec<Group> {
         match section {
+            Section::Account => account::groups(self, width, cx),
             Section::Security => security::groups(self, width, cx),
             Section::General => general::groups(self, width, cx),
             Section::Integrations => integrations::groups(self, width, cx),
@@ -353,7 +360,7 @@ impl Render for SettingsPage {
         let page = page_frame::page_width(window, cx);
         let small = page < 480.;
         let side = if small { 12. } else { 16. };
-        let width = page.min(720.) - 2. * side;
+        let width = page - 2. * side;
         let query = self.search.read(cx).value();
         let searching = !query.trim().is_empty();
         let chosen = cx
@@ -417,7 +424,6 @@ impl Render for SettingsPage {
                     .gap(u(10.))
                     .px(u(side))
                     .pb(u(12.))
-                    .max_w(u(720.))
                     .child(
                         Input::new(&self.search)
                             .large()
@@ -446,7 +452,6 @@ impl Render for SettingsPage {
                                     .flex()
                                     .flex_col()
                                     .gap(u(24.))
-                                    .max_w(u(720.))
                                     .px(u(side))
                                     .pb(u(32.))
                                     .children(self.read_only.as_ref().map(|file| {
