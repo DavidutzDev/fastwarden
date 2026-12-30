@@ -12,11 +12,12 @@ name=${1:?usage: drive.sh NAME STEPS}
 [ "$(basename "$XDG_RUNTIME_DIR")" = "fastwarden-dev-$name" ] || exit 9
 PATH=$(cd "$(dirname "$0")/.." && pwd)/target/debug:$PATH
 SHOTS=${SHOTS:-$XDG_RUNTIME_DIR}
+screen=${SCREEN:-1440x900} # as for session.sh
 run() { setsid fastwarden "$@" >>"$XDG_RUNTIME_DIR/fastwarden.log" 2>&1 </dev/null & sleep "${WAIT:-4}"; }
 pointer=$XDG_RUNTIME_DIR/pointer
 if ! kill -0 "$(cat "$pointer.pid" 2>/dev/null)" 2>/dev/null; then
     [ -p "$pointer" ] || mkfifo "$pointer"
-    setsid python3 "$(dirname "$0")/pointer.py" "$pointer" ${SCREEN:-1440 900} \
+    setsid python3 "$(dirname "$0")/pointer.py" "$pointer" ${screen/x/ } \
         >>"$XDG_RUNTIME_DIR/pointer.log" 2>&1 </dev/null &
     echo $! >"$pointer.pid"
     sleep 0.5
