@@ -1,0 +1,6 @@
+"Group","Title","Username","Password","URL","Notes","TOTP","Icon","Last Modified","Created"
+"Root","Example","ada","new & ""good""","https://example.com","line 1
+line 2","otpauth://totp/Example:ada?secret=JBSWY3DPEHPK3PXP&period=30&digits=6&issuer=Example","0","2024-02-03T04:05:06Z","2024-01-02T03:04:05Z"
+"Root/Work/A/B","Seed","bob","x","","","","0","2024-01-02T03:04:05Z","2024-01-02T03:04:05Z"
+"Root/Work/A/B","Only text","","","","note","","0","2024-01-02T03:04:05Z","2024-01-02T03:04:05Z"
+"Root/Recycle Bin","Deleted","","","","","","0","2026-12-30T01:28:33Z","2026-12-30T01:28:33Z"

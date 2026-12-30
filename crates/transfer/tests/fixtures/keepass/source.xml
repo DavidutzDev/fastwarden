@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile>
+  <Meta>
+    <Generator>test</Generator><DatabaseName>Test</DatabaseName>
+    <RecycleBinEnabled>True</RecycleBinEnabled><RecycleBinUUID>AAAAAAAAAAAAAAAAAAAABQ==</RecycleBinUUID>
+  </Meta>
+  <Root>
+    <Group>
+      <UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID><Name>Root</Name>
+      <Entry>
+        <UUID>AAAAAAAAAAAAAAAAAAAACw==</UUID>
+        <Times><CreationTime>2024-01-02T03:04:05Z</CreationTime><LastModificationTime>2024-02-03T04:05:06Z</LastModificationTime><ExpiryTime>2030-01-01T00:00:00Z</ExpiryTime><Expires>True</Expires></Times>
+        <String><Key>Title</Key><Value>Example</Value></String>
+        <String><Key>UserName</Key><Value>ada</Value></String>
+        <String><Key>Password</Key><Value ProtectInMemory="True">new &amp; "good"</Value></String>
+        <String><Key>URL</Key><Value>https://example.com</Value></String>
+        <String><Key>KP2A_URL_1</Key><Value>https://example.org</Value></String>
+        <String><Key>Notes</Key><Value>line 1
+line 2</Value></String>
+        <String><Key>otp</Key><Value ProtectInMemory="True">otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&amp;period=30&amp;digits=6</Value></String>
+        <String><Key>Recovery</Key><Value ProtectInMemory="True">1234-5678</Value></String>
+        <String><Key>Branch</Key><Value>Paris</Value></String>
+        <History>
+          <Entry><UUID>AAAAAAAAAAAAAAAAAAAACw==</UUID><Times><CreationTime>2024-01-02T03:04:05Z</CreationTime><LastModificationTime>2024-01-05T00:00:00Z</LastModificationTime></Times>
+            <String><Key>Title</Key><Value>Example</Value></String><String><Key>Password</Key><Value ProtectInMemory="True">old one</Value></String></Entry>
+          <Entry><UUID>AAAAAAAAAAAAAAAAAAAACw==</UUID><Times><CreationTime>2024-01-02T03:04:05Z</CreationTime><LastModificationTime>2024-02-01T00:00:00Z</LastModificationTime></Times>
+            <String><Key>Title</Key><Value>Example</Value></String><String><Key>Password</Key><Value ProtectInMemory="True">new &amp; "good"</Value></String></Entry>
+        </History>
+      </Entry>
+      <Group>
+        <UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID><Name>Work</Name>
+        <Group>
+          <UUID>AAAAAAAAAAAAAAAAAAAAAw==</UUID><Name>A/B</Name>
+          <Entry><UUID>AAAAAAAAAAAAAAAAAAAADA==</UUID>
+            <Times><CreationTime>2024-01-02T03:04:05Z</CreationTime><LastModificationTime>2024-01-02T03:04:05Z</LastModificationTime></Times>
+            <String><Key>Title</Key><Value>Seed</Value></String><String><Key>UserName</Key><Value>bob</Value></String><String><Key>Password</Key><Value ProtectInMemory="True">x</Value></String>
+            <String><Key>TimeOtp-Secret-Hex</Key><Value ProtectInMemory="True">48656c6c6f21deadbeef</Value></String>
+            <String><Key>TimeOtp-Length</Key><Value>8</Value></String>
+            <String><Key>TimeOtp-Algorithm</Key><Value>HMAC-SHA-256</Value></String></Entry>
+          <Entry><UUID>AAAAAAAAAAAAAAAAAAAADQ==</UUID>
+            <Times><CreationTime>2024-01-02T03:04:05Z</CreationTime><LastModificationTime>2024-01-02T03:04:05Z</LastModificationTime></Times>
+            <String><Key>Title</Key><Value>Only text</Value></String><String><Key>Notes</Key><Value>note</Value></String></Entry>
+        </Group>
+      </Group>
+      <Group>
+        <UUID>AAAAAAAAAAAAAAAAAAAABQ==</UUID><Name>Recycle Bin</Name>
+        <Entry><UUID>AAAAAAAAAAAAAAAAAAAADg==</UUID><String><Key>Title</Key><Value>Deleted</Value></String></Entry>
+      </Group>
+    </Group>
+  </Root>
+</KeePassFile>
