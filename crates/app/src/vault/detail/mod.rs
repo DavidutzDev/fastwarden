@@ -846,8 +846,8 @@ impl DetailPane {
         let small = {
             const GAP: f32 = 4.;
             const ICON: f32 = 32. + GAP;
-            let edit =
-                editor::can_edit(cipher).then(|| button::width(tr!("edit"), true, window) + GAP);
+            let edit = editor::can_edit(cipher)
+                .then(|| button::width(tr!("edit"), true, window) + 2. * GAP);
             let main = Part::main(cipher)
                 .map(|part| button::width(part.copy_label(), false, window) + GAP);
             let icons = 1 + usize::from(archived) + usize::from(cipher.access.delete);
@@ -859,7 +859,10 @@ impl DetailPane {
             let edit = if small {
                 icon_button("edit", Icon::Pencil, tr!("edit"), cx)
             } else {
-                button("edit", tr!("edit"), Tone::Plain, cx).icon(Icon::Pencil.draw(16.))
+                // Two filled buttons need more room between them than icons.
+                button("edit", tr!("edit"), Tone::Plain, cx)
+                    .icon(Icon::Pencil.draw(16.))
+                    .mr(u(4.))
             };
             edit.on_click(move |_, window, cx| editor::edit(&cipher, window, cx))
         });
