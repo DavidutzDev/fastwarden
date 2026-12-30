@@ -1,0 +1,38 @@
+Source: fastwarden
+Section: utils
+Priority: optional
+Maintainer: The Fastwarden contributors <noreply@fastwarden.invalid>
+Build-Depends:
+ debhelper-compat (= 13),
+ rustup,
+ pkgconf,
+ cmake,
+ libfontconfig-dev,
+ libfreetype-dev,
+ libwayland-dev,
+ libxkbcommon-dev,
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: fastwarden
+Architecture: amd64 arm64
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ libegl1,
+ libfontconfig1,
+ libvulkan1,
+ libwayland-client0,
+ libwayland-egl1,
+Recommends:
+ gnome-keyring | org.freedesktop.secrets,
+ mesa-vulkan-drivers,
+ polkitd,
+ xdg-desktop-portal,
+Description: native client for Bitwarden-compatible servers
+ Fastwarden opens the vault of a Bitwarden or Vaultwarden account on the
+ desktop, and keeps an encrypted copy that also opens offline. It serves the
+ SSH keys in the vault to ssh and git, and unlocks the official Bitwarden
+ browser extension.
+ .
+ Bitwarden, Inc. does not make or endorse it.

@@ -1,0 +1,21 @@
+#!/usr/bin/make -f
+# C code in the crates does not link with the linker's own optimizer turned on.
+export DEB_BUILD_MAINT_OPTIONS = optimize=-lto
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	packaging/compile.sh
+
+# The tests start compositors, buses and ssh servers.
+override_dh_auto_test:
+
+override_dh_auto_install:
+	DESTDIR=debian/fastwarden PREFIX=/usr LICENSEDIR=/usr/share/doc/fastwarden packaging/install.sh
+	# debian/copyright names it.
+	rm debian/fastwarden/usr/share/doc/fastwarden/LICENSE
+
+# Every user decides for themselves whether it starts with the session.
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable

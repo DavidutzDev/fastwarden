@@ -9,7 +9,7 @@
   <a href="#why-fastwarden">Why</a> ·
   <a href="#features">Features</a> ·
   <a href="#install">Install</a> ·
-  <a href="#keybinds">Keybinds</a> ·
+  <a href="#wiki">Wiki</a> ·
   <a href="docs/ARCHITECTURE.md">How it works</a>
 </p>
 
@@ -17,8 +17,10 @@ Fastwarden is a password manager for the Linux desktop. It opens the vault you a
 
 One process holds the vault, serves your SSH keys and unlocks the browser extension. The window only exists while you look at it.
 
-> [!NOTE]
-> Fastwarden is young, at version 0.1.0. So far it has been tested against Vaultwarden 1.38.0. The Duo and YubiKey sign-ins are written, and nobody has completed one with the real thing yet.
+> [!WARNING]
+> Fastwarden is an alpha, at version 0.1.0. Use it at your own risk, and keep a backup of your vault.
+>
+> It has been tested with Vaultwarden and bitwarden.eu. The Duo and YubiKey sign-ins are written, and nobody has completed one with the real thing yet.
 
 ## Why Fastwarden
 
@@ -44,9 +46,12 @@ The official desktop app is a website that ships with its own browser. Fastwarde
 
 Browser extensions miss fields, and they stop at the edge of the browser. `fastwarden --fill` types the login like a keyboard does, so it works in any site, app or terminal.
 
-Put the cursor in the username field and press your shortcut. On Hyprland, Sway and similar desktops, the login that fits the window's title comes first. Enter types the username, Tab and the password. You press Enter to sign in yourself.
+Put the cursor in the username field and press your shortcut. The login that fits the window's title comes first, and Enter types the username, Tab and the password. You press Enter to sign in yourself.
 
 A page chooses its own title, and Fastwarden can't see its address. Check the address bar before you type a password.
+
+> [!WARNING]
+> Your compositor sets the shortcuts, not Fastwarden. Read your compositor's wiki to bind `fastwarden --fill` to a key.
 
 ## SSH keys that ask first
 
@@ -78,14 +83,48 @@ Catppuccin Mocha and Latte follow your desktop's dark and light setting. Cobalt,
 
 ## Install
 
-### Nix and NixOS
+There are no ready-made packages yet, so each of these builds one on your computer. Start with the source:
+
+```sh
+git clone https://github.com/DavidutzDev/fastwarden
+cd fastwarden
+```
+
+### Debian, Ubuntu and derivatives
+
+Debian 13, Ubuntu 24.04 or newer:
+
+```sh
+sudo apt install build-essential
+sudo apt build-dep ./packaging
+packaging/package.sh debian
+sudo apt install ./dist/fastwarden_*.deb
+```
+
+### Arch Linux and derivatives
+
+```sh
+sudo pacman -S --needed base-devel git cargo cmake
+packaging/package.sh arch
+sudo pacman -U dist/fastwarden-*.pkg.tar.zst
+```
+
+### Fedora and derivatives
+
+```sh
+sudo dnf install rpm-build dnf-plugins-core
+sudo dnf builddep packaging/fedora/fastwarden.spec
+packaging/package.sh fedora
+sudo dnf install ./dist/fastwarden-*.rpm
+```
+
+### NixOS
 
 The flake has a package, a home-manager module and a NixOS module:
 
 ```nix
 {
-  # Not `path:`, which copies the build folder into the Nix store too.
-  inputs.fastwarden.url = "git+file:///path/to/this/repository";
+  inputs.fastwarden.url = "github:DavidutzDev/fastwarden";
 
   # In the home-manager configuration:
   imports = [ inputs.fastwarden.homeModules.default ];
@@ -101,34 +140,28 @@ The flake has a package, a home-manager module and a NixOS module:
 }
 ```
 
-### Other distributions
+### Build from scratch
 
-Build it from source, then follow [packaging/README.md](packaging/README.md), which lists each file and where it goes.
+You need [rustup](https://rustup.rs), a C and C++ compiler, CMake, pkg-config, a static glibc, and the development files of fontconfig, freetype, wayland and libxkbcommon.
+
+```sh
+packaging/compile.sh
+sudo PREFIX=/usr packaging/install.sh
+```
+
+### Start it with your session
+
+The NixOS setup above does this for you. On the others:
 
 ```sh
 systemctl --user enable --now fastwarden.service
 ```
 
-Before you turn on the SSH agent, turn off the one in the official app if both use the same socket.
+Before you turn on the SSH agent, turn off the one in the official app if both use the same socket. [packaging/README.md](packaging/README.md) has the details, and builds any of these packages in a container.
 
-## Keybinds
+## Wiki
 
-Fastwarden has a command for each thing you may want on a key. Bind them in Hyprland, Sway or any other desktop:
-
-| Command | What it does |
-| --- | --- |
-| `fastwarden` | Shows the window |
-| `fastwarden --fill` | Finds a login and types it into the current window |
-| `fastwarden --quick-access` | Finds a login to copy or type |
-| `fastwarden --lock-all` | Locks every account |
-
-In Hyprland, for example:
-
-```ini
-bind = SUPER SHIFT, slash, exec, fastwarden --fill
-```
-
-In the fill window, <kbd>Enter</kbd> types the whole login, <kbd>Ctrl</kbd>+<kbd>U</kbd> the username, <kbd>Ctrl</kbd>+<kbd>P</kbd> the password and <kbd>Ctrl</kbd>+<kbd>T</kbd> the one-time code. `fastwarden --help` lists every command.
+Under construction.
 
 ## What it doesn't do
 

@@ -1,6 +1,7 @@
 /target
 /target-*
 /result
+/dist
 *.png
 !/assets/**/*.png
 !/docs/images/*.png

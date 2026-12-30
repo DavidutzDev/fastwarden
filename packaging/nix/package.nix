@@ -28,6 +28,7 @@ let
       fileset = lib.fileset.unions [
         (root + "/Cargo.toml")
         (root + "/Cargo.lock")
+        (root + "/LICENSE")
         (root + "/assets")
         (root + "/crates")
         (root + "/packaging")
@@ -94,15 +95,7 @@ rustPlatform.buildRustPackage (
     preBuild = "export AWS_LC_SYS_USE_SYSTEM=0";
 
     postInstall = ''
-      install -Dm755 ${lib.getExe proxy} $out/libexec/fastwarden/fastwarden-browser-proxy
-      install -Dm644 packaging/fastwarden.service -t $out/lib/systemd/user
-      substituteInPlace $out/lib/systemd/user/fastwarden.service \
-        --replace-fail "ExecStart=fastwarden" "ExecStart=$out/bin/fastwarden"
-      install -Dm644 packaging/org.fastwarden.Fastwarden.desktop -t $out/share/applications
-      install -Dm644 packaging/org.fastwarden.Fastwarden.metainfo.xml -t $out/share/metainfo
-      install -Dm644 packaging/polkit/org.fastwarden.Fastwarden.policy -t $out/share/polkit-1/actions
-      install -Dm644 assets/logo/org.fastwarden.Fastwarden.svg -t $out/share/icons/hicolor/scalable/apps
-      install -Dm644 assets/logo/*-symbolic.svg -t $out/share/icons/hicolor/symbolic/apps
+      PROGRAM= PROXY=${lib.getExe proxy} PREFIX=$out bash packaging/install.sh
     '';
 
     postFixup = ''

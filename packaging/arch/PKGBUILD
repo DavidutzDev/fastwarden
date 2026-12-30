@@ -1,0 +1,31 @@
+# Maintainer: The Fastwarden contributors
+# packaging/package.sh arch builds it from the repository.
+
+pkgname=fastwarden
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Native client for Bitwarden-compatible servers'
+arch=('x86_64' 'aarch64')
+url='https://github.com/DavidutzDev/fastwarden'
+license=('MPL-2.0')
+depends=('fontconfig' 'freetype2' 'glibc' 'libgcc' 'libglvnd' 'libxkbcommon' 'vulkan-icd-loader' 'wayland')
+makedepends=('cargo' 'cmake')
+optdepends=(
+  'gnome-keyring: keep sessions in the keyring, or any other Secret Service'
+  'polkit: unlock with the system password or a fingerprint'
+  'xdg-desktop-portal: file dialogs, global shortcuts and the light or dark setting'
+)
+# makepkg builds C with GCC's LTO, and the Rust linker cannot read the result.
+options=('!lto' '!debug')
+source=("$url/archive/v$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  CARGO_TARGET_DIR=target packaging/compile.sh
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  CARGO_TARGET_DIR=target DESTDIR=$pkgdir PREFIX=/usr LIBEXECDIR=/usr/lib packaging/install.sh
+}

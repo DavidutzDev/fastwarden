@@ -1,0 +1,8 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Fastwarden
+
+Files: *
+Copyright: The Fastwarden contributors
+License: MPL-2.0
+ The full text is in /usr/share/common-licenses/MPL-2.0. The licenses of the
+ libraries, fonts and icons are in /usr/share/doc/fastwarden/licenses.txt.gz.

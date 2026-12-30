@@ -1,15 +1,31 @@
 # Packaging
 
-| File | Goes to |
+| Folder | Package |
 | --- | --- |
-| `fastwarden` | `bin/` |
-| `fastwarden-browser-proxy` | `libexec/fastwarden/` |
-| `fastwarden.service` | `lib/systemd/user/`, with the full path in `ExecStart` if `fastwarden` is not in `/usr/bin` |
-| `org.fastwarden.Fastwarden.desktop` | `share/applications/` |
-| `org.fastwarden.Fastwarden.metainfo.xml` | `share/metainfo/` |
-| `polkit/org.fastwarden.Fastwarden.policy` | `share/polkit-1/actions/` |
-| `../assets/logo/org.fastwarden.Fastwarden.svg` | `share/icons/hicolor/scalable/apps/` |
-| `../assets/logo/*-symbolic.svg` | `share/icons/hicolor/symbolic/apps/` |
+| `debian/` | `.deb` for Debian 13, Ubuntu 24.04 and newer |
+| `arch/` | `PKGBUILD` |
+| `fedora/` | `.rpm` spec |
+| `nix/` | The package and the modules of the flake, `nix build` |
+
+`package.sh debian|arch|fedora` builds the package of the distribution it runs on.
+`container.sh debian|arch|fedora` does it in a container, so it works on any of them.
+Both take the last commit and write to `dist/`:
+
+```sh
+packaging/container.sh debian                # on Debian 13
+packaging/container.sh debian ubuntu:24.04   # on another release
+```
+
+A package needs a system at least as new as the one it was built on.
+
+All of them share two scripts. `compile.sh` builds the programs, and `install.sh`
+puts every file in its place, below `PREFIX` and `DESTDIR`. A new file is added in
+`install.sh` only.
+
+The version is in `Cargo.toml`, `debian/changelog`, `arch/PKGBUILD` and
+`fedora/fastwarden.spec`. `package.sh` stops if they differ.
+
+## What a package has to do
 
 polkit only reads the policy from the system directories. Installed anywhere
 else, for example by home-manager, it has no effect, and the app says that system
@@ -22,8 +38,8 @@ to find out who is asking.
 copy of it, and the libraries of the system do not exist in there. See
 `docs/browser-integration.md`.
 
-libudev is needed to build and to run, for USB security keys. Building
-`fastwarden-platform` with `--no-default-features` leaves them out.
+The packages do not need libudev. Only the tests of `fastwarden-platform` build its
+support for USB security keys, which the app does not use yet.
 
 ## SSH agent
 
