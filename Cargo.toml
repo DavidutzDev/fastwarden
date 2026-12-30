@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MPL-2.0"
+publish = false
+
+[workspace.dependencies]
+fastwarden-model = { path = "crates/model" }
+fastwarden-crypto = { path = "crates/crypto" }
+fastwarden-core = { path = "crates/core" }
+fastwarden-transfer = { path = "crates/transfer" }
+fastwarden-platform = { path = "crates/platform" }
+
+anyhow = "1"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros", "local-offset"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "process", "fs", "signal"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4", "serde"] }
+zeroize = { version = "1", features = ["derive"] }
+
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "warn"
+
+# The disk pays for debug info in every dependency; keep line tables for our crates only.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "unwind"
