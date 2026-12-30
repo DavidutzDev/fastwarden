@@ -51,7 +51,8 @@ fn page(title: &str) -> &str {
         .filter_map(|line| title.rsplit_once(line))
         .filter(|(_, end)| names_a_browser(end))
         .map(|(page, _)| page)
-        .min_by_key(|page| page.len())
+        // The last dash of them all: the page's own title can have some too.
+        .max_by_key(|page| page.len())
         .unwrap_or(title)
 }
 
@@ -171,6 +172,8 @@ mod tests {
             2
         );
         assert_eq!(fits("firefox", bank, "Ameri", "https://ameri.example"), 0);
+        let google = "Inloggen - Google Accounts \u{2014} Zen Browser";
+        assert_eq!(fits(zen, google, "", "https://accounts.google.com"), 2);
         // The address is in the title: the exact host comes first.
         let shown = "cloud.example.co.uk - Chromium";
         assert_eq!(fits("chromium", shown, "", "cloud.example.co.uk"), 4);
