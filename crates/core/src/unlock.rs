@@ -107,17 +107,30 @@ impl Inner {
                 }));
             }
         }
-        let bytes = self.keyring.get(account.id, Entry::SystemUnlock).await?;
+        let (bytes, envelope) = {
+            let _system = account.system.lock().await;
+            let bytes = self.keyring.get(account.id, Entry::SystemUnlock).await?;
+            let envelope = account.live().system_envelope.clone();
+            (bytes, envelope)
+        };
         let Some(bytes) = bytes else {
-            account.live().file.system_unlock = false;
+            {
+                let mut live = account.live();
+                live.system_envelope = None;
+                live.file.system_unlock = false;
+                live.file.system_at_rest = false;
+            }
             self.save_account(account)?;
             self.emit(Event::Accounts);
             return Err(Error::Storage(
                 "the system keyring no longer has the key".into(),
             ));
         };
-        self.unlocked(account, SymmetricKey::from_bytes(&bytes)?, false)
-            .await
+        let mut key = SymmetricKey::from_bytes(&bytes)?;
+        if let Some(envelope) = envelope {
+            key = key.unwrap_key(&envelope)?;
+        }
+        self.unlocked(account, key, false).await
     }
 
     /// At the start, for an account whose timeout is "never".
@@ -152,6 +165,7 @@ impl Inner {
             if let Err(error) = inner.restore_pin(&account).await {
                 tracing::warn!("PIN unlock: {error}");
             }
+            inner.settle_system_unlock(&account).await;
             inner.keep_unlocked_key(&account).await;
             if let Err(error) = inner.sync_account(&account, false).await {
                 tracing::info!("the sync after unlocking: {error}");
@@ -235,15 +249,84 @@ impl Inner {
     }
 
     pub async fn set_system_unlock(&self, account: &Account, on: bool) -> Result<()> {
+        let _system = account.system.lock().await;
         if on {
             let keys = account.keys()?;
-            self.keyring
-                .set(account.id, Entry::SystemUnlock, &keys.user.encode())
-                .await?;
-        } else {
-            self.keyring.delete(account.id, Entry::SystemUnlock).await?;
+            return self.store_system_key(account, &keys.user).await;
         }
-        account.live().file.system_unlock = on;
+        self.keyring.delete(account.id, Entry::SystemUnlock).await?;
+        {
+            let mut live = account.live();
+            live.system_envelope = None;
+            live.file.system_unlock = false;
+            live.file.system_at_rest = false;
+        }
+        self.emit(Event::Accounts);
+        self.save_account(account)
+    }
+
+    /// Prepares system unlock again after the master password was typed, or
+    /// after `password_on_restart` changed what the keyring may hold.
+    pub async fn settle_system_unlock(&self, account: &Account) {
+        let _system = account.system.lock().await;
+        let keys = {
+            let live = account.live();
+            let settled = match live.system_at_rest() {
+                true => live.file.system_at_rest,
+                // Before the master password was typed, this must not bring
+                // system unlock back. A key in the keyring goes at once.
+                false => {
+                    live.system_envelope.is_some() || !(live.opened || live.file.system_at_rest)
+                }
+            };
+            match &live.keys {
+                Some(keys) if live.file.system_unlock && !settled => keys.clone(),
+                _ => return,
+            }
+        };
+        if let Err(error) = self.store_system_key(account, &keys.user).await {
+            tracing::warn!("system unlock: {error}");
+            self.emit(Event::Accounts);
+        }
+    }
+
+    /// Turns system unlock on. The caller holds `account.system`.
+    pub async fn store_system_key(&self, account: &Account, user: &SymmetricKey) -> Result<()> {
+        let at_rest = {
+            let mut live = account.live();
+            live.system_envelope = None;
+            live.file.system_at_rest = false;
+            live.system_at_rest()
+        };
+        self.save_account(account)?;
+        let (secret, envelope) = if at_rest {
+            (user.encode(), None)
+        } else {
+            let half = SymmetricKey::generate();
+            (half.encode(), Some(half.wrap(user)?))
+        };
+        let id = account.id;
+        if let Err(error) = self.keyring.set(id, Entry::SystemUnlock, &secret).await {
+            // The entry that is still there may be the user key.
+            if let Err(error) = self.keyring.delete(id, Entry::SystemUnlock).await {
+                tracing::warn!("{error}");
+            }
+            return Err(error);
+        }
+        let ended = {
+            let mut live = account.live();
+            let ended = live.gone || live.file.signed_out;
+            if !ended {
+                live.system_envelope = envelope;
+                live.file.system_unlock = true;
+                live.file.system_at_rest = at_rest;
+            }
+            ended
+        };
+        if ended {
+            self.keyring.delete(id, Entry::SystemUnlock).await?;
+            return Err(Error::SignedOut);
+        }
         self.emit(Event::Accounts);
         self.save_account(account)
     }

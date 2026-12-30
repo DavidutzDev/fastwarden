@@ -5,7 +5,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use fastwarden_crypto::{
     EncString, HashPurpose, Kdf, MasterKey, PrivateKey, PublicKey, SharedKeyPurpose, SymmetricKey,
-    fingerprint,
+    encode_base64, fingerprint,
 };
 use fastwarden_model::{Secret, Uuid};
 use serde_json::{Value, json};
@@ -343,11 +343,7 @@ impl Inner {
                 .chain(extra)
                 .map(|(name, value)| (*name, value.expose())),
         );
-        let remembered = lock(&self.state)
-            .index
-            .remembered
-            .get(&remembered_name)
-            .cloned();
+        let remembered = self.remembered_token(&remembered_name).await;
         if let Some(token) = remembered.as_ref().filter(|_| extra.is_empty()) {
             form.push(("twoFactorProvider", "5"));
             form.push(("twoFactorToken", token.expose()));
@@ -371,11 +367,7 @@ impl Inner {
         if status.is_success() {
             pending.session.accept(&answer).await?;
             if let Some(token) = answer.text("twoFactorToken") {
-                lock(&self.state)
-                    .index
-                    .remembered
-                    .insert(remembered_name, token.into());
-                self.save_index()?;
+                self.remember_token(remembered_name, token.into()).await?;
             }
             pending.answer = answer;
             return self.follow(pending).await;
@@ -386,8 +378,7 @@ impl Inner {
         if let Some(challenge) = challenge {
             if remembered.is_some() {
                 // It ran out, or two-step login was set up again.
-                lock(&self.state).index.remembered.remove(&remembered_name);
-                self.save_index()?;
+                self.forget_token(&remembered_name).await?;
             }
             pending.challenge = challenge.clone();
             pending.sso_email_token = answer.text("ssoEmail2faSessionToken").map(Secret::from);
@@ -551,6 +542,17 @@ impl Inner {
         self.same_server(id, &pending.server)?;
         let known = self.account(id).ok();
         let old = known.as_ref().map(|known| known.live().file.clone());
+        // Keys that the new account does not know about.
+        let stale: Vec<Entry> = old
+            .iter()
+            .flat_map(|old| {
+                [
+                    old.system_unlock.then_some(Entry::SystemUnlock),
+                    old.stays_unlocked.then_some(Entry::StaysUnlocked),
+                ]
+            })
+            .flatten()
+            .collect();
         let mut file = AccountFile {
             id,
             email: pending.email.clone(),
@@ -651,9 +653,65 @@ impl Inner {
         self.emit(Event::Vault(id));
         self.listen(&account);
         let inner = self.clone();
-        self.handle()
-            .spawn(async move { inner.keep_unlocked_key(&account).await });
+        self.handle().spawn(async move {
+            {
+                let _system = account.system.lock().await;
+                // Not when it was turned on again in the meantime.
+                let on = account.live().file.system_unlock;
+                for entry in stale {
+                    if !(on && matches!(entry, Entry::SystemUnlock))
+                        && let Err(error) = inner.keyring.delete(id, entry).await
+                    {
+                        tracing::warn!("{error}");
+                    }
+                }
+            }
+            inner.keep_unlocked_key(&account).await;
+        });
         Ok(LoginStep::Done(id))
+    }
+
+    // ------------------------------------------------- two-step tokens
+
+    /// Without an answer from the keyring, the second step is asked for.
+    async fn remembered_token(&self, name: &str) -> Option<Secret> {
+        let entry = lock(&self.state).index.remembered.get(name).cloned()?;
+        if entry.is_some() {
+            return entry;
+        }
+        match self.keyring.get(owner(name), Entry::TwoFactor).await {
+            Ok(bytes) => Some(std::str::from_utf8(&bytes?).ok()?.into()),
+            Err(error) => {
+                tracing::warn!("{error}");
+                None
+            }
+        }
+    }
+
+    async fn remember_token(&self, name: String, token: Secret) -> Result<()> {
+        let kept = self
+            .keyring
+            .set(owner(&name), Entry::TwoFactor, token.as_bytes())
+            .await;
+        if let Err(error) = &kept {
+            tracing::info!("{error}, so the token goes to a file only this user can read");
+        }
+        lock(&self.state)
+            .index
+            .remembered
+            .insert(name, kept.is_err().then_some(token));
+        self.save_index()
+    }
+
+    async fn forget_token(&self, name: &str) -> Result<()> {
+        let entry = lock(&self.state).index.remembered.remove(name);
+        self.save_index()?;
+        if let Some(None) = entry
+            && let Err(error) = self.keyring.delete(owner(name), Entry::TwoFactor).await
+        {
+            tracing::warn!("{error}");
+        }
+        Ok(())
     }
 
     // ---------------------------------------------------- set a password
@@ -1479,10 +1537,8 @@ impl Inner {
         };
         let session = Arc::new(Session::new(self.http.clone(), Urls::new(&server)?));
         let device = self.device.to_string();
-        let remembered = {
-            let name = format!("{} {email}", session.urls.identity);
-            lock(&self.state).index.remembered.get(&name).cloned()
-        };
+        let name = format!("{} {email}", session.urls.identity);
+        let remembered = self.remembered_token(&name).await;
         let grant = password_grant(&email, &hash);
         let mut form: Vec<(&str, &str)> = vec![
             ("scope", "api offline_access"),
@@ -1520,6 +1576,12 @@ impl Inner {
             Err(error) => Err(error),
         }
     }
+}
+
+/// Any program can list the attributes in the keyring, so they do not say
+/// which address signs in where.
+fn owner(name: &str) -> String {
+    encode_base64(Sha256::digest(name))
 }
 
 fn password_grant(email: &str, hash: &Secret) -> Vec<(&'static str, Secret)> {

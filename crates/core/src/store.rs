@@ -22,8 +22,9 @@ pub struct Index {
     pub device: Uuid,
     pub accounts: Vec<AccountId>,
     pub active: Option<AccountId>,
-    /// Tokens that skip two-step login, by `server email`.
-    pub remembered: BTreeMap<String, Secret>,
+    /// Tokens that skip two-step login, by `server email`. The system keyring
+    /// has the ones without a value here.
+    pub remembered: BTreeMap<String, Option<Secret>>,
 }
 
 impl Default for Index {
@@ -73,6 +74,9 @@ pub struct AccountFile {
     pub pin: Option<String>,
     pub pin_failures: u32,
     pub system_unlock: bool,
+    /// The system keyring holds the user key itself for it, and not a key that
+    /// is useless without the running program.
+    pub system_at_rest: bool,
     /// The system keyring holds the key for an account that never locks.
     pub stays_unlocked: bool,
     pub private: BTreeMap<String, String>,

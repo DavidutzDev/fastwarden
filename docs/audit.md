@@ -351,9 +351,13 @@ Reasoned, same as the official client.
 - A sync overwrites the stored KDF, salt and wrapped user key
   (`crates/core/src/state.rs:617-621`). The result is a lockout. Nothing derived
   from the new values leaves the machine.
-- With system unlock or the "never" timeout, the raw user key lies in the Secret
-  Service keyring. Any program of the user can read it over D-Bus while the keyring
-  is open.
+- The Secret Service keyring holds the raw user key with the "never" timeout, with
+  system unlock when "master password after each start" is off, and with system
+  unlock on an account without a master password. Any program of the user can read
+  it over D-Bus while the keyring is open.
+  With the default settings, system unlock no longer does this. The keyring has a
+  random key, and the running program has the user key encrypted with it, so the
+  keyring alone opens nothing.
 
 ## Hardening ideas
 
@@ -371,17 +375,17 @@ Reasoned, same as the official client.
   counter does not bind someone with a disk copy. When `password_on_restart` is off,
   the envelope is on disk, and a four-digit PIN falls to 10000 Argon2 guesses, about an hour on one machine.
   Require six characters for that mode, or say so in the setting.
-- Without a keyring, the refresh token and the two-factor "remember" tokens are in
-  clear in 0600 files (`crates/core/src/store.rs`). A thief with the disk can use the
-  refresh token, but cannot decrypt the vault with it. Tell the user when the
-  fallback is active.
+- Done: the two-factor "remember" tokens are in the keyring, like the refresh token.
+  Without a keyring, both are in clear in 0600 files (`crates/core/src/store.rs`). A
+  thief with the disk can use the refresh token, but cannot decrypt the vault with it.
+  Tell the user when the fallback is active.
 - `cache/icons/<host>.png` lists the hosts of the vault in clear on disk. Hash the
   file names with a per-install key.
 - `crates/app/src/icons.rs:84-88` decodes icons with the default limits of the
   `image` crate, which allow 512 MiB per image. Set a limit of a few megapixels.
-- `LockedBytes` in `crates/platform/src/hardening.rs` exists, but I found no caller
-  outside that file. Keys can reach swap. Use it for the user key, or recommend
-  encrypted swap in the README.
+- Done for the systemd service: `MemorySwapMax=0` keeps all its memory out of swap,
+  also opened items. Started by hand, Fastwarden has no such limit, and hibernation
+  writes all memory to the disk either way. Both need encrypted swap.
 - The default timeout is "on restart", with no lock on idle, sleep or screen lock.
   The official default is the same. A default lock on screen lock would be stronger.
 - `crates/platform/src/process.rs:35-63` reads the peer's program once at accept. A

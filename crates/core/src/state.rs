@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use fastwarden_crypto::SymmetricKey;
+use fastwarden_crypto::{EncString, SymmetricKey};
 use fastwarden_model::{OffsetDateTime, Secret, Uuid};
 use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
@@ -67,6 +67,9 @@ pub struct Account {
     /// Held by a sync and by each change on the server, so that a sync that
     /// began before a change does not undo it here.
     pub changes: tokio::sync::Mutex<()>,
+    /// Held while the keyring entry for system unlock and what belongs to it
+    /// here are read or replaced, so that the two always fit together.
+    pub system: tokio::sync::Mutex<()>,
 }
 
 pub struct Live {
@@ -77,6 +80,9 @@ pub struct Live {
     pub decoded: Option<Decoded>,
     /// The PIN envelope that is not on disk.
     pub pin_envelope: Option<String>,
+    /// The user key, encrypted with a random key that only the system keyring
+    /// has. Neither the keyring nor this memory opens the vault alone.
+    pub system_envelope: Option<EncString>,
     /// Unlocked with the master password since the start.
     pub opened: bool,
     pub syncing: bool,
@@ -108,10 +114,17 @@ impl Live {
             master_password: self.file.user_key.is_some(),
             pin: self.pin().is_some(),
             system: self.file.system_unlock
-                && (self.opened
-                    || !self.file.settings.password_on_restart
-                    || self.file.user_key.is_none()),
+                && match self.system_at_rest() {
+                    true => self.file.system_at_rest,
+                    false => self.system_envelope.is_some(),
+                },
         }
+    }
+
+    /// Whether system unlock has to work right after a start. Then nothing in
+    /// memory can take part, and the keyring needs the user key itself.
+    pub fn system_at_rest(&self) -> bool {
+        !self.file.settings.password_on_restart || self.file.user_key.is_none()
     }
 
     /// What the account chose, within what its organizations allow.
@@ -142,6 +155,7 @@ impl Account {
                 keys: None,
                 decoded: None,
                 pin_envelope: None,
+                system_envelope: None,
                 opened: false,
                 syncing: false,
                 limits,
@@ -150,6 +164,7 @@ impl Account {
             }),
             disk: Mutex::default(),
             changes: tokio::sync::Mutex::default(),
+            system: tokio::sync::Mutex::default(),
         }
     }
 
@@ -690,6 +705,7 @@ impl Inner {
             live.keys = None;
             live.decoded = None;
             live.pin_envelope = None;
+            live.system_envelope = None;
             live.opened = false;
             live.limits = PolicyLimits::default();
             live.vault = Arc::default();

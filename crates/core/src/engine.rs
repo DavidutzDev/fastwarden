@@ -826,9 +826,10 @@ impl Engine {
         self.inner.emit(Event::Settings);
         self.inner.emit(Event::Accounts);
         let inner = self.inner.clone();
-        self.inner
-            .handle()
-            .spawn(async move { inner.keep_unlocked_key(&account).await });
+        self.inner.handle().spawn(async move {
+            inner.settle_system_unlock(&account).await;
+            inner.keep_unlocked_key(&account).await;
+        });
     }
 
     pub fn policies(&self) -> PolicyLimits {

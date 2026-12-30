@@ -1,21 +1,25 @@
 //! The system keyring, through the Secret Service.
 
-use std::{future::Future, time::Duration};
+use std::{fmt::Display, future::Future, time::Duration};
 
 use fastwarden_model::Uuid;
 use zeroize::Zeroizing;
 
-use crate::{AccountId, Error, Result};
+use crate::{Error, Result};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Entry {
     RefreshToken,
-    /// For unlocking after polkit said yes.
+    /// For unlocking after polkit said yes. Either the user key, or the key to
+    /// the copy of it that the running program has.
     SystemUnlock,
     /// For an account that never locks.
     StaysUnlocked,
     /// Opens the user key on a device that was approved after SSO.
     DeviceKey,
+    /// Skips two-step login. Belongs to a server and an email, not to an
+    /// account, because it is needed before the account is known.
+    TwoFactor,
 }
 
 impl Entry {
@@ -25,6 +29,7 @@ impl Entry {
             Self::SystemUnlock => "system-unlock",
             Self::StaysUnlocked => "stays-unlocked",
             Self::DeviceKey => "device-key",
+            Self::TwoFactor => "two-factor",
         }
     }
 }
@@ -69,10 +74,10 @@ impl Keyring {
 
     pub async fn get(
         &self,
-        account: AccountId,
+        owner: impl Display,
         entry: Entry,
     ) -> Result<Option<Zeroizing<Vec<u8>>>> {
-        let (id, device) = (account.to_string(), self.device.to_string());
+        let (id, device) = (owner.to_string(), self.device.to_string());
         self.with(async move |keyring| {
             let items = keyring
                 .search_items(&attributes(&id, &device, entry))
@@ -92,8 +97,8 @@ impl Keyring {
         .await
     }
 
-    pub async fn set(&self, account: AccountId, entry: Entry, secret: &[u8]) -> Result<()> {
-        let (id, device) = (account.to_string(), self.device.to_string());
+    pub async fn set(&self, owner: impl Display, entry: Entry, secret: &[u8]) -> Result<()> {
+        let (id, device) = (owner.to_string(), self.device.to_string());
         let secret = oo7::Secret::blob(secret);
         self.with(async move |keyring| {
             let label = format!("Fastwarden {}", entry.name());
@@ -104,8 +109,8 @@ impl Keyring {
         .await
     }
 
-    pub async fn delete(&self, account: AccountId, entry: Entry) -> Result<()> {
-        let (id, device) = (account.to_string(), self.device.to_string());
+    pub async fn delete(&self, owner: impl Display, entry: Entry) -> Result<()> {
+        let (id, device) = (owner.to_string(), self.device.to_string());
         self.with(async move |keyring| keyring.delete(&attributes(&id, &device, entry)).await)
             .await
     }

@@ -5,7 +5,7 @@
 //!
 //! `accounts_of_the_official_sdk` needs `FASTWARDEN_TEST_VECTORS`, the
 //! `test-vectors` directory of a sdk-internal checkout.
-//! `the_keyring_holds_the_keys` needs a private session bus with a keyring.
+//! The tests named `the_keyring_` need a private session bus with a keyring.
 //! With `HOME`, `XDG_RUNTIME_DIR` and the other XDG folders in a temporary
 //! one, and `FASTWARDEN_TEST_KEYRING=1`, run in `dbus-run-session`:
 //! `printf x | gnome-keyring-daemon --unlock --components=secrets --foreground &`
@@ -728,6 +728,54 @@ fn a_security_key_in_the_browser_can_remember_the_device() {
     }
 }
 
+/// Signs in twice, the second time with the token of the first. Then the
+/// server refuses the token, which has to be gone afterwards.
+fn remembers_the_device(open: impl Fn(&Mock) -> Engine, in_file: bool) {
+    let key = SymmetricKey::generate();
+    let user = User::with_password(PASSWORD, &key, &PrivateKey::generate().unwrap());
+    let id = user.id;
+    let expired = Arc::new(AtomicBool::new(false));
+    let refuse = expired.clone();
+    let mock = Mock::start(move |call, _| match call.what.as_str() {
+        "POST /identity/connect/token" => {
+            let form = call.form();
+            Some(match form.get("twoFactorToken").map(String::as_str) {
+                Some("123456") => {
+                    let mut user = user.clone();
+                    user.answer["TwoFactorToken"] = json!("skips-the-second-step");
+                    user.token()
+                }
+                Some("skips-the-second-step") if !refuse.load(Ordering::Relaxed) => user.token(),
+                _ => refused(json!({ "TwoFactorProviders2": { "0": null } })),
+            })
+        }
+        _ => user.common(call),
+    });
+    let index = || std::fs::read_to_string(mock.paths("one").data.join("accounts.json")).unwrap();
+    let engine = open(&mock);
+    let step = mock.login(&engine, EMAIL, PASSWORD);
+    assert!(matches!(step, Ok(LoginStep::TwoFactor(_))), "{step:?}");
+    let code = engine.answer_two_factor(TwoFactorAnswer {
+        method: TwoFactorMethod::Authenticator,
+        code: "123456".into(),
+        remember: true,
+    });
+    assert_eq!(done(wait(code)), id);
+    assert_eq!(index().contains("skips-the-second-step"), in_file);
+    drop(engine);
+    let engine = open(&mock);
+    assert_eq!(done(mock.login(&engine, EMAIL, PASSWORD)), id);
+    expired.store(true, Ordering::Relaxed);
+    let step = mock.login(&engine, EMAIL, PASSWORD);
+    assert!(matches!(step, Ok(LoginStep::TwoFactor(_))), "{step:?}");
+    assert!(!index().contains(EMAIL), "the token is forgotten");
+}
+
+#[test]
+fn without_a_keyring_a_file_remembers_the_device() {
+    remembers_the_device(|mock| mock.engine("one"), true);
+}
+
 // -------------------------------------------------------- hostile servers
 
 /// A server that wants the new user key names an emergency contact of its own,
@@ -1430,7 +1478,9 @@ fn the_keyring_holds_the_keys() {
     );
 
     // System unlock.
+    // Nobody can type a password first, so the entry is the key.
     wait(engine.set_system_unlock(true)).unwrap();
+    assert_eq!(system_unlock_entry(id).unwrap(), *key);
     engine.update_account_settings(|settings| settings.password_on_restart = false);
     wait(engine.lock(id)).unwrap();
     assert_eq!(engine.active().unwrap().state, LockState::Locked);
@@ -1475,4 +1525,91 @@ fn the_keyring_holds_the_keys() {
         mock.sso(&engine, EMAIL),
         Ok(LoginStep::Decryption(_))
     ));
+}
+
+#[test]
+#[ignore = "needs a private session bus with a keyring"]
+fn the_keyring_remembers_the_device() {
+    private_bus();
+    remembers_the_device(|mock| Engine::open(mock.paths("one")).unwrap(), false);
+}
+
+/// What any program of the user can read.
+fn system_unlock_entry(id: AccountId) -> Option<Vec<u8>> {
+    wait(async move {
+        let keyring = oo7::Keyring::host().await.unwrap();
+        let id = id.to_string();
+        let attributes = [("account", id.as_str()), ("entry", "system-unlock")];
+        let items = keyring.search_items(&attributes).await.unwrap();
+        assert!(items.len() <= 1);
+        // It can be deleted between the search and this.
+        let secret = items.first()?.secret().await.ok()?;
+        Some(secret.as_bytes().to_vec())
+    })
+}
+
+#[test]
+#[ignore = "needs a private session bus with a keyring"]
+fn the_keyring_alone_does_not_open_the_vault() {
+    private_bus();
+    let key = SymmetricKey::generate();
+    let user = User::with_password(PASSWORD, &key, &PrivateKey::generate().unwrap());
+    let id = user.id;
+    let mock = Mock::start(move |call, _| match call.what.as_str() {
+        "POST /identity/connect/token" => Some(user.token()),
+        _ => user.common(call),
+    });
+    let open = || Engine::open(mock.paths("one")).unwrap();
+    let raw = key.encode().to_vec();
+    let offered = |engine: &Engine| engine.active().unwrap().methods.system;
+    let opens = |engine: &Engine| {
+        wait(engine.lock(id)).unwrap();
+        wait(engine.unlock_with_system(id)).unwrap();
+        assert_eq!(*engine.user_key(id).unwrap(), raw);
+    };
+
+    let engine = open();
+    assert_eq!(done(mock.login(&engine, EMAIL, PASSWORD)), id);
+    wait(engine.set_system_unlock(true)).unwrap();
+    let first = system_unlock_entry(id).unwrap();
+    assert_ne!(first, raw);
+    opens(&engine);
+
+    // The other half was in memory, so a restart takes the password again.
+    drop(engine);
+    let engine = open();
+    assert!(!offered(&engine));
+    assert!(wait(engine.unlock_with_system(id)).is_err());
+    wait(engine.unlock_with_password(id, PASSWORD.into())).unwrap();
+    until("system unlock is back", || offered(&engine));
+    let second = system_unlock_entry(id).unwrap();
+    assert!(second != first && second != raw);
+    opens(&engine);
+
+    // Without the password at each start, the keyring needs the key itself.
+    engine.update_account_settings(|settings| settings.password_on_restart = false);
+    until("the key is in the keyring", || offered(&engine));
+    assert_eq!(system_unlock_entry(id).unwrap(), raw);
+    drop(engine);
+    let engine = open();
+    wait(engine.unlock_with_system(id)).unwrap();
+    assert_eq!(*engine.user_key(id).unwrap(), raw);
+
+    // And back: the key leaves the keyring.
+    engine.update_account_settings(|settings| settings.password_on_restart = true);
+    until("the key left the keyring", || offered(&engine));
+    assert_ne!(system_unlock_entry(id).unwrap(), raw);
+    opens(&engine);
+
+    // Signing in over it starts without system unlock.
+    assert_eq!(done(mock.login(&engine, EMAIL, PASSWORD)), id);
+    until("the old entry is gone", || {
+        system_unlock_entry(id).is_none()
+    });
+    assert!(!offered(&engine));
+
+    wait(engine.set_system_unlock(true)).unwrap();
+    wait(engine.set_system_unlock(false)).unwrap();
+    assert!(system_unlock_entry(id).is_none());
+    wait(engine.remove_account(id)).unwrap();
 }

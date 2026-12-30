@@ -473,18 +473,21 @@ impl Inner {
         };
         // The PIN would open the old key.
         self.forget_pin(&open.account)?;
-        for (on, entry) in [(system, Entry::SystemUnlock), (stays, Entry::StaysUnlocked)] {
-            if on
-                && let Err(error) = self
-                    .keyring
-                    .set(open.account.id, entry, &new.encode())
-                    .await
-            {
-                tracing::warn!("{error}");
-                let mut live = open.account.live();
-                live.file.system_unlock = false;
-                live.file.stays_unlocked = false;
+        if system {
+            let _system = open.account.system.lock().await;
+            if let Err(error) = self.store_system_key(&open.account, new).await {
+                tracing::warn!("system unlock: {error}");
+                open.account.live().file.system_unlock = false;
             }
+        }
+        if stays
+            && let Err(error) = self
+                .keyring
+                .set(open.account.id, Entry::StaysUnlocked, &new.encode())
+                .await
+        {
+            tracing::warn!("{error}");
+            open.account.live().file.stays_unlocked = false;
         }
         Ok(())
     }
