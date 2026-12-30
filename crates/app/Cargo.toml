@@ -1,0 +1,48 @@
+[package]
+name = "fastwarden"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+fastwarden-core.workspace = true
+# Without `fido2`: security keys go through the browser for now, and the
+# feature needs libudev.
+fastwarden-platform = { path = "../platform", default-features = false, features = ["activation"] }
+fastwarden-transfer.workspace = true
+gpui-kit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+# The version gpui gives window handles in.
+raw-window-handle = "0.6"
+zeroize.workspace = true
+fluent-bundle = "0.16"
+unic-langid = "0.9"
+# The versions gpui already builds.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
+notify = "9"
+# For the services that forward mail. The version fastwarden-core uses.
+reqwest = "0.13"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
+
+[dev-dependencies]
+# `TestAppContext`.
+gpui-kit = { workspace = true, features = ["test-support"] }
+fluent-syntax = "0.12"
+tempfile = "3"
+
+[features]
+# Fastwarden is Wayland first. This adds the X11 backend for older desktops.
+x11 = ["gpui-kit/x11"]
+# `fastwarden --demo` fills the interface with invented data, without a server.
+demo = []
