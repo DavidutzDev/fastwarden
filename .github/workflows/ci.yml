@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ hashFiles('Cargo.lock', 'flake.lock') }}
+          restore-keys: cargo-
+      - run: nix develop -c cargo fmt --check
+      - run: nix develop -c cargo clippy --workspace --all-targets --features fastwarden/demo -- -D warnings
+      # Without the invented data, as users get it.
+      - run: nix develop -c cargo clippy -p fastwarden -- -D warnings
+      - run: nix develop -c dbus-run-session -- cargo test --workspace --features fastwarden/demo
+      - name: Against a private Vaultwarden
+        run: nix shell nixpkgs#rbw -c nix develop -c dbus-run-session -- cargo test -p fastwarden-core --test live -- --ignored
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: nix build --print-build-logs
