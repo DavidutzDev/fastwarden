@@ -5,6 +5,7 @@
 use std::time::{Duration, Instant};
 
 use fastwarden_core::model::{Cipher, Uuid};
+use fastwarden_platform::autotype::ActiveWindow;
 use fastwarden_transfer::search::fold;
 use gpui_kit::{
     component::{
@@ -25,6 +26,7 @@ use crate::{
     },
     settings::{self, Section},
     shell::{Page, Route, Shell},
+    suggest::Target,
     system::{
         float::{self, Place},
         typing,
@@ -36,6 +38,7 @@ use crate::{
 
 /// More than anyone reads. The search narrows the rest.
 const LIMIT: usize = 40;
+const SUGGESTIONS: usize = 8;
 const WIDTH: f32 = 600.;
 /// How long an unlock may take and still lead back to quick access.
 const RESUME: Duration = Duration::from_secs(120);
@@ -52,6 +55,7 @@ actions!(
         /// Types the login, or opens the item.
         AcceptOther,
         FinderUsername,
+        FinderPassword,
         FinderCode,
         Up,
         Down,
@@ -67,7 +71,7 @@ pub fn bind(cx: &mut App) {
         keys.extend([
             KeyBinding::new("enter", Accept, Some(context)),
             KeyBinding::new("ctrl-enter", AcceptOther, Some(context)),
-            KeyBinding::new("ctrl-p", Accept, Some(context)),
+            KeyBinding::new("ctrl-p", FinderPassword, Some(context)),
             KeyBinding::new("ctrl-u", FinderUsername, Some(context)),
             KeyBinding::new("ctrl-t", FinderCode, Some(context)),
             KeyBinding::new("up", Up, Some(context)),
@@ -79,11 +83,27 @@ pub fn bind(cx: &mut App) {
     cx.on_action(|_: &OpenPalette, cx| {
         app::with_window(cx, |window, cx| {
             if Shell::global(cx).read(cx).is_unlocked() && !window.has_active_dialog(cx) {
-                let finder = cx.new(|cx| Finder::new(None, window, cx));
+                let finder = cx.new(|cx| Finder::new(None, Purpose::default(), window, cx));
                 dialog::open(finder, WIDTH, window, cx);
             }
         });
     });
+}
+
+/// What the small window is for.
+#[derive(Clone, Default)]
+struct Purpose {
+    /// Its keys type into the window below, instead of copying.
+    fill: bool,
+    /// The window below, when the compositor tells.
+    below: Option<ActiveWindow>,
+}
+
+/// What [`Finder::type_it`] types.
+#[derive(Clone, Copy)]
+enum Typed {
+    Login,
+    Only(Part),
 }
 
 /// The small window, while there is one.
@@ -98,6 +118,15 @@ impl Global for Quick {}
 
 /// Opens quick access, or closes it when it is open.
 pub fn toggle(cx: &mut App) {
+    toggle_for(false, cx);
+}
+
+/// The same for typing into the window that has the focus.
+pub fn toggle_fill(cx: &mut App) {
+    toggle_for(true, cx);
+}
+
+fn toggle_for(fill: bool, cx: &mut App) {
     if let Some(window) = cx.default_global::<Quick>().window.take()
         && window
             .update(cx, |_, window, _| window.remove_window())
@@ -105,24 +134,36 @@ pub fn toggle(cx: &mut App) {
     {
         return;
     }
-    open_with(cx, |_, _| {});
+    open(Purpose { fill, below: None }, cx, |_, _| {});
 }
 
 /// Opens quick access and runs `then` in its window.
 pub fn open_with(cx: &mut App, then: impl FnOnce(&mut Window, &mut App) + 'static) {
+    open(Purpose::default(), cx, then);
+}
+
+fn open(mut purpose: Purpose, cx: &mut App, then: impl FnOnce(&mut Window, &mut App) + 'static) {
     let quick = cx.default_global::<Quick>();
     quick.resume = None;
     if quick.opening {
         return;
     }
     quick.opening = true;
-    let opening = float::open(
-        tr!("quick-access"),
-        (WIDTH, 460.),
-        cx,
-        |place, window, cx| cx.new(|cx| Finder::new(Some(place), window, cx)),
-    );
     cx.spawn(async move |cx| {
+        if purpose.below.is_none() {
+            purpose.below = typing::target().await;
+        }
+        let opening = cx.update(|cx| {
+            float::open(
+                tr!("quick-access"),
+                (WIDTH, 460.),
+                cx,
+                move |place, window, cx| {
+                    let purpose = purpose.clone();
+                    cx.new(|cx| Finder::new(Some(place), purpose, window, cx))
+                },
+            )
+        });
         let opened = opening.await;
         cx.update(|cx| {
             let quick = cx.default_global::<Quick>();
@@ -140,7 +181,7 @@ pub fn open_with(cx: &mut App, then: impl FnOnce(&mut Window, &mut App) + 'stati
 }
 
 /// Shows the lock screen, and comes back here once the vault is open.
-fn unlock_first(cx: &mut App) {
+fn unlock_first(purpose: Purpose, cx: &mut App) {
     let (had_window, asked) = (app::has_window(cx), Instant::now());
     let shell = Shell::global(cx);
     let resume = cx.observe(&shell, move |shell, cx| {
@@ -148,14 +189,21 @@ fn unlock_first(cx: &mut App) {
             cx.default_global::<Quick>().resume = None;
         } else if shell.read(cx).is_unlocked() {
             cx.default_global::<Quick>().resume = None;
-            if !had_window && shell.read(cx).settings.run_in_background {
+            // Typing needs the other window to have the focus again.
+            if (!had_window || purpose.fill) && shell.read(cx).settings.run_in_background {
                 app::with_window(cx, app::close_window);
             }
-            cx.defer(|cx| open_with(cx, |_, _| {}));
+            let purpose = purpose.clone();
+            cx.defer(|cx| open(purpose, cx, |_, _| {}));
         }
     });
     cx.default_global::<Quick>().resume = Some(resume);
-    app::show_window(None, cx);
+    // Compositors give the focus to a new window, but not to an old one that has
+    // no token. The master password would go to whatever has it.
+    if had_window && Shell::global(cx).read(cx).settings.run_in_background {
+        app::with_window(cx, app::close_window);
+    }
+    cx.defer(|cx| app::show_window(None, cx));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -268,6 +316,10 @@ enum Hit {
 pub struct Finder {
     /// `None` in the dialog of the vault window.
     place: Option<Place>,
+    purpose: Purpose,
+    target: Option<Target>,
+    /// How many of the first hits fit the window below.
+    suggested: usize,
     shell: Entity<Shell>,
     model: Entity<VaultModel>,
     icons: Entity<Icons>,
@@ -280,15 +332,22 @@ pub struct Finder {
     was_unlocked: bool,
     was_active: bool,
     /// The login to type as soon as the user lets go of Ctrl.
-    typing: Option<Cipher>,
+    typing: Option<(Cipher, Typed)>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Finder {
-    fn new(place: Option<Place>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        place: Option<Place>,
+        purpose: Purpose,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let shell = Shell::global(cx);
         let (model, icons) = (shell.read(cx).vault.clone(), shell.read(cx).icons.clone());
-        let hint = if place.is_some() {
+        let hint = if purpose.fill {
+            tr!("fill-search")
+        } else if place.is_some() {
             tr!("quick-search")
         } else {
             tr!("palette-search")
@@ -331,6 +390,9 @@ impl Finder {
         }
         let mut finder = Self {
             place,
+            target: purpose.below.as_ref().and_then(Target::new),
+            purpose,
+            suggested: 0,
             was_unlocked: shell.read(cx).is_unlocked(),
             shell,
             model,
@@ -359,6 +421,7 @@ impl Finder {
 
     fn search(&mut self, cx: &mut Context<Self>) {
         self.hits.clear();
+        self.suggested = 0;
         if self.shell.read(cx).is_unlocked() {
             let query = self.query.read(cx).value();
             if self.place.is_none() {
@@ -370,7 +433,13 @@ impl Finder {
                 );
             }
             // With nothing typed, the dialog is a list of what can be done.
-            if self.place.is_some() || !query.trim().is_empty() {
+            if query.trim().is_empty()
+                && let Some(target) = &self.target
+            {
+                let (suggested, items) = self.model.read(cx).suggest(target, SUGGESTIONS, LIMIT);
+                self.suggested = suggested;
+                self.hits.extend(items.into_iter().map(Hit::Item));
+            } else if self.place.is_some() || !query.trim().is_empty() {
                 let items = self.model.read(cx).find(&query, LIMIT);
                 self.hits
                     .extend(items.into_iter().filter(|row| !row.broken).map(Hit::Item));
@@ -419,6 +488,12 @@ impl Finder {
             let command = *command;
             self.close(window, cx);
             window.defer(cx, move |window, cx| command.run(window, cx));
+        } else if self.purpose.fill {
+            let part = self.item(cx).and_then(|cipher| Part::main(&cipher));
+            match part {
+                None | Some(Part::Password) => self.type_soon(Typed::Login, window, cx),
+                Some(part) => self.type_soon(Typed::Only(part), window, cx),
+            }
         } else if let Some(cipher) = self.item(cx) {
             match Part::main(&cipher) {
                 Some(part) => self.copy(&cipher, part, window, cx),
@@ -429,16 +504,29 @@ impl Finder {
 
     fn copy_other(&mut self, part: Part, window: &mut Window, cx: &mut Context<Self>) {
         let Some(cipher) = self.item(cx) else { return };
+        if self.purpose.fill {
+            return self.type_soon(Typed::Only(part), window, cx);
+        }
         if part.is_in(&cipher) {
             self.copy(&cipher, part, window, cx);
         } else {
             self.fail(
                 match part {
                     Part::Username => tr!("no-username"),
+                    Part::Password => tr!("no-password"),
                     _ => tr!("no-code"),
                 },
                 cx,
             );
+        }
+    }
+
+    /// Ctrl+P copies what Enter does, and types only the password.
+    fn password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.purpose.fill {
+            self.type_soon(Typed::Only(Part::Password), window, cx);
+        } else {
+            self.accept(window, cx);
         }
     }
 
@@ -472,16 +560,32 @@ impl Finder {
             self.close(window, cx);
             return window.defer(cx, move |_, cx| open_item(&model, id, cx));
         }
+        self.type_soon(Typed::Login, window, cx);
+    }
+
+    fn type_soon(&mut self, typed: Typed, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(cipher) = self.item(cx) else { return };
         if !typing::is_offered(cx) {
             return self.fail(tr!("typing-unavailable"), cx);
         }
-        if !Part::Password.is_in(&cipher) {
-            return self.fail(tr!("no-password"), cx);
+        let part = match typed {
+            Typed::Login => Part::Password,
+            Typed::Only(part) => part,
+        };
+        if !part.is_in(&cipher) {
+            return self.fail(
+                match part {
+                    Part::Username => tr!("no-username"),
+                    Part::Code => tr!("no-code"),
+                    _ => tr!("no-password"),
+                },
+                cx,
+            );
         }
         let (this, item) = (cx.entity(), cipher.clone());
-        guarded(&cipher, window, cx, move |window, cx| {
+        let start = move |window: &mut Window, cx: &mut App| {
             this.update(cx, |this, cx| {
-                this.typing = Some(item);
+                this.typing = Some((item, typed));
                 if !window.modifiers().modified() {
                     return this.type_it(window, cx);
                 }
@@ -491,17 +595,29 @@ impl Finder {
                 })
                 .detach();
             });
-        });
+        };
+        if part.is_secret() {
+            guarded(&cipher, window, cx, start);
+        } else {
+            window.defer(cx, start);
+        }
     }
 
     /// Only once Ctrl is up: together with typed letters it would be shortcuts.
     fn type_it(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(cipher) = self.typing.take() else {
+        let Some((cipher, typed)) = self.typing.take() else {
             return;
         };
         let part = |part: Part| part.value(&cipher).unwrap_or_default();
+        let (username, password) = match typed {
+            Typed::Login => (part(Part::Username), part(Part::Password)),
+            Typed::Only(only) => match only.value(&cipher) {
+                Some(value) => (Default::default(), value),
+                None => return self.fail(tr!("code-unreadable"), cx),
+            },
+        };
         window.remove_window();
-        typing::login(&part(Part::Username), &part(Part::Password), cx);
+        typing::login(&username, &password, cx);
     }
 
     fn row(&self, at: usize, hit: &Hit, cx: &mut Context<Self>) -> AnyElement {
@@ -574,7 +690,27 @@ impl Finder {
     fn keys(&self, cx: &Context<Self>) -> Div {
         type Run = fn(&mut Finder, &mut Window, &mut Context<Finder>);
         let mut keys: Vec<(&'static str, SharedString, Run)> = Vec::new();
-        if let Some(cipher) = self.item(cx) {
+        if let Some(cipher) = self.item(cx).filter(|_| self.purpose.fill) {
+            match Part::main(&cipher) {
+                Some(Part::Password) => keys.push(("↵", tr!("type-it"), Self::accept)),
+                Some(part) => keys.push(("↵", part.name(), Self::accept)),
+                None => {}
+            }
+            let only: [(_, _, Run); 3] = [
+                ("Ctrl U", Part::Username, |this, window, cx| {
+                    this.copy_other(Part::Username, window, cx)
+                }),
+                ("Ctrl P", Part::Password, Self::password),
+                ("Ctrl T", Part::Code, |this, window, cx| {
+                    this.copy_other(Part::Code, window, cx)
+                }),
+            ];
+            keys.extend(
+                only.into_iter()
+                    .filter(|(_, part, _)| part.is_in(&cipher))
+                    .map(|(key, part, run)| (key, part.name(), run)),
+            );
+        } else if let Some(cipher) = self.item(cx) {
             if let Some(part) = Part::main(&cipher) {
                 keys.push(("↵", part.copy_label(), Self::accept));
             }
@@ -648,11 +784,34 @@ impl Finder {
             .child(
                 button("unlock", action, Tone::Primary, cx)
                     .track_focus(&self.unlock)
-                    .on_click(|_, window, cx| {
-                        window.remove_window();
-                        cx.defer(unlock_first);
-                    }),
+                    .on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx))),
             )
+    }
+
+    fn unlock(&self, window: &mut Window, cx: &mut App) {
+        let purpose = self.purpose.clone();
+        window.remove_window();
+        cx.defer(|cx| unlock_first(purpose, cx));
+    }
+
+    /// Stands above the first hit of each part of the list.
+    fn heading(&self, at: usize, cx: &App) -> Option<Div> {
+        let target = self.target.as_ref().filter(|_| self.suggested > 0)?;
+        let text = match at {
+            0 => tr!("quick-for", title = target.label.as_str()),
+            at if at == self.suggested => tr!("quick-others"),
+            _ => return None,
+        };
+        Some(
+            div()
+                .flex_none()
+                .px(u(10.))
+                .pt(u(if at == 0 { 2. } else { 10. }))
+                .pb(u(6.))
+                .second_line(cx)
+                .one_line()
+                .child(text),
+        )
     }
 
     fn found(&self, cx: &mut Context<Self>) -> Div {
@@ -663,7 +822,15 @@ impl Finder {
             .hits
             .iter()
             .enumerate()
-            .map(|(at, hit)| self.row(at, hit, cx))
+            .map(|(at, hit)| {
+                // One child for both, because the scrolling counts children.
+                div()
+                    .flex()
+                    .flex_none()
+                    .flex_col()
+                    .children(self.heading(at, cx))
+                    .child(self.row(at, hit, cx))
+            })
             .collect();
         let nothing = rows.is_empty().then(|| {
             if !ready {
@@ -753,8 +920,7 @@ impl Render for Finder {
                 if this.was_unlocked {
                     this.accept(window, cx);
                 } else {
-                    window.remove_window();
-                    cx.defer(unlock_first);
+                    this.unlock(window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &AcceptOther, window, cx| {
@@ -762,6 +928,9 @@ impl Render for Finder {
             }))
             .on_action(cx.listener(|this, _: &FinderUsername, window, cx| {
                 this.copy_other(Part::Username, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FinderPassword, window, cx| {
+                this.password(window, cx);
             }))
             .on_action(cx.listener(|this, _: &FinderCode, window, cx| {
                 this.copy_other(Part::Code, window, cx);

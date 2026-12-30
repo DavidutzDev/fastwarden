@@ -295,7 +295,8 @@ Severity: low. Reasoned.
 
 Places: `crates/platform/src/single_instance.rs`, `crates/app/src/remote.rs`.
 
-The commands are Show, Lock, LockAll, Sync, Quit, OpenUrl, QuickAccess and Status.
+The commands are Show, Lock, LockAll, Sync, Quit, OpenUrl, QuickAccess, Fill and Status.
+Fill only opens the search window. The user picks the item and presses the key.
 None returns a secret. A program of the same user can quit Fastwarden, learn the lock
 state, or feed `bitwarden://` links. A link with `error=` shows attacker text as an
 error, and `duo-callback` or `webauthn-callback` links submit a wrong second factor

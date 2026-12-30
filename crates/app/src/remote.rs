@@ -127,6 +127,10 @@ pub fn obey(command: Command, cx: &mut App) -> Task<Reply> {
             quick_access::toggle(cx);
             Task::ready(Reply::Done)
         }
+        Command::Fill => {
+            quick_access::toggle_fill(cx);
+            Task::ready(Reply::Done)
+        }
     }
 }
 

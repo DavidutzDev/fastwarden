@@ -383,7 +383,7 @@ fn shortcuts(page: &SettingsPage, cx: &Context<SettingsPage>) -> Group {
         snippet(
             "commands",
             text(tr!("shortcut-own")).help(tr!("shortcut-own-help")),
-            "fastwarden --quick-access\nfastwarden --lock-all".into(),
+            "fastwarden --quick-access\nfastwarden --fill\nfastwarden --lock-all".into(),
             page.copied == Some("commands"),
             page.copier("commands", cx),
             cx,

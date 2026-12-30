@@ -148,7 +148,10 @@ statically, as the Nix package does.
   Fastwarden, and refusing in polkit, gave no key.
 - polkit was a stand-in on a private bus. No real password or fingerprint was asked for.
 - The static proxy in an empty sandbox with only its folder and the socket.
-- Not tried: Chrome, Brave, Vivaldi, Edge, Zen, LibreWolf and every Flatpak browser. Their
+- Zen 1.28b on NixOS starts the proxy from Firefox's folder. No key was sent there,
+  because the polkit policy of Fastwarden was not installed. The extension then hears
+  that the hardware is unavailable.
+- Not tried: Chrome, Brave, Vivaldi, Edge, LibreWolf and every Flatpak browser. Their
   folders come from the official app or their documentation. Those of the Zen,
   LibreWolf, Brave and Vivaldi Flatpaks are derived from the others.
 

@@ -40,6 +40,7 @@ mod share;
 mod shell;
 mod signin;
 mod ssh_prompt;
+mod suggest;
 mod system;
 mod theme;
 mod transfer;
@@ -58,6 +59,7 @@ goes to the sign-in that waits for it.
 
   --background       Start without a window
   --quick-access     Open the small search window, or close it
+  --fill             The same, but Enter types the login into the current window
   --lock             Lock the active account
   --lock-all         Lock every account
   --sync             Fetch the vault from the server now
@@ -170,6 +172,7 @@ fn main() {
             "--quick-access" => Command::QuickAccess {
                 activation_token: remote::activation_token(),
             },
+            "--fill" => Command::Fill,
             "--lock" => Command::Lock,
             "--lock-all" => Command::LockAll,
             "--sync" => Command::Sync,
@@ -203,7 +206,7 @@ fn main() {
     // These two start Fastwarden when it does not run. The others do not.
     let starts = matches!(
         command,
-        None | Some(Command::QuickAccess { .. } | Command::OpenUrl { .. })
+        None | Some(Command::QuickAccess { .. } | Command::Fill | Command::OpenUrl { .. })
     );
     let told = match (&command, options.background) {
         (Some(command), _) => command.clone(),

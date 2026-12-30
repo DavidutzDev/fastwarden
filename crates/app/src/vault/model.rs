@@ -17,7 +17,7 @@ use fastwarden_transfer::{
 use gpui_kit::*;
 
 use super::tree::Tree;
-use crate::{editor::Draft, kit::tile};
+use crate::{editor::Draft, kit::tile, suggest::Target};
 
 /// What the sidebar has selected.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -194,6 +194,28 @@ impl VaultModel {
             .take(limit)
             .filter_map(|at| prepared.infos.get(at).cloned())
             .collect()
+    }
+
+    /// The logins that fit `target`, best first, and then the rest. Also how many
+    /// fit, which is at most `most`.
+    pub fn suggest(&self, target: &Target, most: usize, limit: usize) -> (usize, Vec<RowInfo>) {
+        let ciphers: HashMap<_, _> = self
+            .vault
+            .ciphers
+            .iter()
+            .filter_map(|cipher| Some((cipher.id?, cipher)))
+            .collect();
+        let rows = self.find("", usize::MAX).into_iter();
+        let (mut fitting, mut others): (Vec<_>, Vec<_>) = rows
+            .filter(|row| !row.broken)
+            .map(|row| (ciphers.get(&row.id).map_or(0, |c| target.fits(c)), row))
+            .partition(|(fits, _)| *fits > 0);
+        // Stable, so the order of the search stays within each group.
+        fitting.sort_by_key(|(fits, _)| std::cmp::Reverse(*fits));
+        others.splice(0..0, fitting.drain(most.min(fitting.len())..));
+        let suggested = fitting.len();
+        let rows = fitting.into_iter().chain(others).map(|(_, row)| row);
+        (suggested, rows.take(limit).collect())
     }
 
     pub fn is_ready(&self) -> bool {

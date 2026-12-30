@@ -32,7 +32,7 @@ use crate::{
 };
 pub use crate::{
     portal::PortalError,
-    wayland::{WaylandDisplay, WaylandError},
+    wayland::{WaylandDisplay, WaylandError, active_window::ActiveWindow},
 };
 
 /// Programs that poll their input drop keys that arrive in one burst.

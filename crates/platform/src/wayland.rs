@@ -1,7 +1,7 @@
 //! One Wayland client per task, each on a thread of its own.
 //!
 //! The window toolkit has its own connection and does not share it, and the
-//! protocols used here (idle, clipboard, virtual keyboard) need no window.
+//! protocols used here (idle, clipboard, virtual keyboard, window list) need no window.
 
 use std::{
     os::{
@@ -25,6 +25,7 @@ use wayland_client::{
     protocol::wl_registry::WlRegistry,
 };
 
+pub mod active_window;
 pub mod idle;
 
 #[derive(Debug, thiserror::Error)]

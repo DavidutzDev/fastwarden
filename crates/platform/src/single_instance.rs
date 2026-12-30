@@ -49,6 +49,8 @@ pub enum Command {
         #[serde(default)]
         activation_token: Option<String>,
     },
+    /// Quick access that types into the window which has the focus.
+    Fill,
     Status,
 }
 

@@ -18,7 +18,7 @@ use std::{
 
 use fastwarden_platform::{
     autostart::{AutostartUnit, UnitState},
-    autotype::{self, Autotype, Method},
+    autotype::{self, ActiveWindow, Autotype, Method},
     browser_profiles::{find_profiles, safe_storage_secret_on},
     clipboard::{Clipboard, CopyOptions, WindowClipboard},
     polkit::{Availability, Outcome, Polkit, PolkitError, UNLOCK_ACTION},
@@ -1306,16 +1306,22 @@ async fn types_a_login_into_the_focused_window() {
         ready.display(),
         typed.display()
     );
+    assert_eq!(ActiveWindow::find(&sway.display()).await.unwrap(), None);
     let _foot = Running(
         sway.command("foot")
             .env("LC_ALL", "C.UTF-8")
-            .args(["sh", "-c", &script])
+            .args(["--title=A page", "sh", "-c", &script])
             .stderr(Stdio::null())
             .spawn()
             .unwrap(),
     );
     eventually("foot did not start", async || ready.exists()).await;
     tokio::time::sleep(Duration::from_millis(300)).await;
+    let window = ActiveWindow::find(&sway.display()).await.unwrap().unwrap();
+    assert_eq!(
+        (window.app_id.as_str(), window.title.as_str()),
+        ("foot", "A page")
+    );
 
     let autotype = Autotype::start(&sway.display(), None).await.unwrap();
     assert_eq!(autotype.method(), Method::VirtualKeyboard);

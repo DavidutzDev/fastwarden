@@ -74,6 +74,16 @@ impl Part {
         }
     }
 
+    /// For the parts of a login that quick access types alone.
+    pub fn name(self) -> SharedString {
+        match self {
+            Self::Username => tr!("fill-username"),
+            Self::Password => tr!("fill-password"),
+            Self::Code => tr!("fill-code"),
+            _ => tr!("fill-value"),
+        }
+    }
+
     pub fn copy_label(self) -> SharedString {
         match self {
             Self::Username => tr!("copy-username"),

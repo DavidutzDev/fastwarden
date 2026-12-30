@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
-use fastwarden_platform::autotype::{Autotype, AutotypeError, WaylandDisplay, login_text};
+use fastwarden_platform::autotype::{
+    ActiveWindow, Autotype, AutotypeError, WaylandDisplay, login_text,
+};
 use gpui_kit::*;
 
 use super::{System, on_runtime};
@@ -34,7 +36,16 @@ pub fn is_offered(cx: &App) -> bool {
     cx.try_global::<Offered>().is_some_and(|offered| offered.0)
 }
 
-/// Types the username, Tab and the password. Call it once our window is closed
+/// The window that will get the text. Ask before opening one of our own.
+pub async fn target() -> Option<ActiveWindow> {
+    let found = on_runtime(async { ActiveWindow::find(&WaylandDisplay::from_env()?).await }).await;
+    found.unwrap_or_else(|error| {
+        tracing::debug!("no suggestions: {error}");
+        None
+    })
+}
+
+/// Types the username, Tab and the password, or the only one there is. Call it once our window is closed
 /// and the shortcut's keys are up. It never presses Enter: the user looks first.
 pub fn login(username: &str, password: &str, cx: &mut App) {
     let text = login_text(username, password, false);

@@ -75,8 +75,18 @@ Bind these in Hyprland, Sway or any other desktop:
 ```
 fastwarden                 show the window
 fastwarden --quick-access  search, copy or type a login into the current window
+fastwarden --fill          the same, but Enter types the login
 fastwarden --lock-all      lock every account
 ```
+
+`--fill` works in every program, with or without a browser extension. Put the cursor
+in the username field and press Enter to type the username, Tab and the password.
+Ctrl+U, Ctrl+P and Ctrl+T type only the username, the password or the code. Nothing
+presses Enter for you.
+
+On Hyprland, Sway and similar desktops, the logins that fit the title of the current
+window come first. A page chooses its own title, and Fastwarden does not see its
+address. Check the address bar before you type a password.
 
 `fastwarden --help` lists the rest.
 
