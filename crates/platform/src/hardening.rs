@@ -20,7 +20,13 @@ pub enum Protection {
 ///
 /// Call it first thing in `main`, before any key exists.
 pub fn protect_process() -> std::io::Result<Protection> {
-    forbid_core_dumps()?;
+    if let Err(error) = forbid_core_dumps() {
+        // Somebody set the limit to zero, and it cannot go up again. A process that
+        // is not dumpable goes to no crash handler either.
+        tracing::warn!("the limit for core dumps stays as it is: {error}");
+        set_dumpable_behavior(DumpableBehavior::NotDumpable)?;
+        return Ok(Protection::NotDumpable);
+    }
     let yama = std::fs::read_to_string("/proc/sys/kernel/yama/ptrace_scope");
     if yama.is_ok_and(|scope| scope.trim().parse::<u8>().is_ok_and(|scope| scope > 0)) {
         return Ok(Protection::Yama);
@@ -70,8 +76,18 @@ mod tests {
             io::{BufRead, BufReader},
             process::{Command, Stdio},
         };
-        for full in ["0", "1"] {
-            let mut child = Command::new(std::env::current_exe().unwrap())
+        for full in ["0", "1", "no core"] {
+            // The last one starts with a limit of zero, as some service managers do.
+            let mut command = Command::new("sh");
+            let limit = if full == "no core" {
+                "ulimit -c 0;"
+            } else {
+                ""
+            };
+            command
+                .args(["-c", &format!("{limit} exec \"$0\" \"$@\"")])
+                .arg(std::env::current_exe().unwrap());
+            let mut child = command
                 .args([
                     "--exact",
                     "hardening::tests::protected_process_cannot_be_read_by_its_own_user",
@@ -111,7 +127,9 @@ mod tests {
                 .lines()
                 .find(|l| l.starts_with("Max core file size"))
                 .unwrap();
-            assert_eq!(core.split_whitespace().nth(4), Some("1"));
+            let expected = if full == "no core" { "0" } else { "1" };
+            assert_eq!(core.split_whitespace().nth(4), Some(expected));
+            assert!(full != "no core" || protection == "NotDumpable");
         }
     }
 }

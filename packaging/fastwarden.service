@@ -11,7 +11,9 @@ RestartSec=5
 Slice=app-graphical.slice
 
 # The keys are in this process.
-LimitCORE=0
+# One byte and not zero: with zero the kernel still hands the memory to a crash
+# handler, and the program cannot raise the limit itself.
+LimitCORE=1
 # Swap would write keys and opened items to the disk.
 MemorySwapMax=0
 NoNewPrivileges=yes

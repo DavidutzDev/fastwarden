@@ -112,7 +112,7 @@ in
         Restart = "on-failure";
         RestartSec = 5;
         Slice = "app-graphical.slice";
-        LimitCORE = 0;
+        LimitCORE = 1;
         MemorySwapMax = 0;
         NoNewPrivileges = true;
         RestrictSUIDSGID = true;
