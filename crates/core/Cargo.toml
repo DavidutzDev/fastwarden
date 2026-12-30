@@ -1,0 +1,33 @@
+[package]
+name = "fastwarden-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+fastwarden-crypto.workspace = true
+fastwarden-model.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+oo7 = { version = "0.7", default-features = false, features = ["native_crypto", "async-std"] }
+reqwest = { version = "0.13", features = ["gzip", "json", "multipart", "query", "form", "stream"] }
+rmpv = "1"
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
+sha1 = "0.11"
+sha2 = "0.11"
+thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["io-util", "fs"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tracing.workspace = true
+url = "2"
+uuid.workspace = true
+zeroize.workspace = true
+zxcvbn = { version = "3", default-features = false }
