@@ -41,6 +41,7 @@
             cargo = rust pkgs;
             rustc = rust pkgs;
           };
+          rustToolchain = rust pkgs;
         };
         default = fastwarden;
       });
