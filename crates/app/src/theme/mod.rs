@@ -13,6 +13,7 @@ use gpui_kit::*;
 
 pub use builtin::BUILT_IN;
 pub use file::UserTheme;
+pub use library::start;
 
 pub const SYSTEM: &str = "System";
 pub const SANS: &str = "Inter";

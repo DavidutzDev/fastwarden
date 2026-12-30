@@ -4,11 +4,31 @@
 use std::time::Duration;
 
 use gpui_kit::{
-    component::{Theme, ThemeMode, scroll::ScrollbarMode},
+    component::{Theme, ThemeMode, ThemeRegistry, scroll::ScrollbarMode},
     *,
 };
 
 use super::{MONO, Palette, SANS};
+
+/// Starts the component library with our fonts, which have to be loaded.
+///
+/// By itself it looks for a fixed-width font of the system first. That ends the
+/// program on systems that have none of the common fonts.
+pub fn start(cx: &mut App) {
+    let mut theme = Theme::default();
+    theme.font_family = SANS.into();
+    theme.mono_font_family = MONO.into();
+    cx.set_global(theme);
+    gpui_kit::init(cx);
+    // The library only sets these on a theme it made itself.
+    let registry = ThemeRegistry::global(cx);
+    let light = registry.default_light_theme().clone();
+    let dark = registry.default_dark_theme().clone();
+    Theme::update(cx, |theme| {
+        theme.light_theme = light;
+        theme.dark_theme = dark;
+    });
+}
 
 pub fn apply(palette: &Palette, zoom: f32, cx: &mut App) {
     Theme::change(

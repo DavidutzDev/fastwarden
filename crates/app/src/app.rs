@@ -61,8 +61,8 @@ pub fn run(options: Options, role: Option<remote::Role>, open: impl FnOnce() -> 
         // decides that from the settings.
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
-            gpui_kit::init(cx);
             load_fonts(cx);
+            theme::start(cx);
             cx.set_global(TheWindow::default());
             let backend = open();
             theme::init(themes_dir(), theme::SYSTEM, 1., cx);

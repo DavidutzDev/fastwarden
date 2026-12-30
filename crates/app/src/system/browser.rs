@@ -39,9 +39,10 @@ fn proxy() -> Option<PathBuf> {
     const NAME: &str = "fastwarden-browser-proxy";
     let program = std::env::current_exe().ok()?;
     let bin = program.parent()?;
-    [bin.join("../libexec/fastwarden").join(NAME), bin.join(NAME)]
+    // Arch Linux has no libexec.
+    ["../libexec/fastwarden", "../lib/fastwarden", "."]
         .into_iter()
-        .find_map(|path| path.canonicalize().ok())
+        .find_map(|folder| bin.join(folder).join(NAME).canonicalize().ok())
 }
 
 impl BrowserLink {
