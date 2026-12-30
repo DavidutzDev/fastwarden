@@ -28,9 +28,9 @@ jobs:
       - run: nix develop -c cargo clippy --workspace --all-targets --features fastwarden/demo -- -D warnings
       # Without the invented data, as users get it.
       - run: nix develop -c cargo clippy -p fastwarden -- -D warnings
-      - run: nix develop -c dbus-run-session -- cargo test --workspace --features fastwarden/demo
+      - run: nix develop -c tools/private-bus.sh cargo test --workspace --features fastwarden/demo
       - name: Against a private Vaultwarden
-        run: nix shell nixpkgs#rbw -c nix develop -c dbus-run-session -- cargo test -p fastwarden-core --test live -- --ignored
+        run: nix shell nixpkgs#rbw -c nix develop -c tools/private-bus.sh cargo test -p fastwarden-core --test live -- --ignored
 
   package:
     runs-on: ubuntu-latest
