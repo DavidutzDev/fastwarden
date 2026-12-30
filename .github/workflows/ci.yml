@@ -30,7 +30,10 @@ jobs:
       - run: nix develop -c cargo clippy -p fastwarden -- -D warnings
       - run: nix develop -c tools/private-bus.sh cargo test --workspace --features fastwarden/demo
       - name: Against a private Vaultwarden
-        run: nix shell nixpkgs#rbw -c nix develop -c tools/private-bus.sh cargo test -p fastwarden-core --test live -- --ignored
+        run: nix shell --inputs-from . nixpkgs#rbw -c nix develop -c tools/private-bus.sh cargo test -p fastwarden-core --test live -- --ignored
+        env:
+          # rbw puts a socket in there, and the path of a socket has to be short.
+          TMPDIR: /tmp
 
   package:
     runs-on: ubuntu-latest
