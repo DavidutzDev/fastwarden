@@ -15,9 +15,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -35,20 +35,9 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
       - run: nix build --print-build-logs
 
   distributions:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: [debian, arch, fedora]
-    steps:
-      - uses: actions/checkout@v4
-      - run: packaging/container.sh ${{ matrix.kind }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.kind }}
-          path: dist/
+    uses: ./.github/workflows/packages.yml

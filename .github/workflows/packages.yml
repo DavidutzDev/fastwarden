@@ -1,0 +1,23 @@
+# Builds the Debian, Arch and Fedora packages. ci.yml and release.yml call it.
+name: Packages
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [debian, arch, fedora]
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/container.sh ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.kind }}
+          path: dist/
+          if-no-files-found: error
