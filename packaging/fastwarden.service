@@ -1,0 +1,24 @@
+[Unit]
+Description=Fastwarden password vault, SSH agent and browser unlock
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=fastwarden --background
+Restart=on-failure
+RestartSec=5
+Slice=app-graphical.slice
+
+# The keys are in this process.
+LimitCORE=0
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# Nothing stricter on purpose. The browser that opens a link inherits all of this,
+# and would break without realtime scheduling or writable code pages. Options
+# that hide folders put the service into its own mount namespace, where the SSH
+# agent and the tray still work, but the child processes lose the user's files.
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.fastwarden.Fastwarden</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <name>Fastwarden</name>
+  <summary>Password vault for Bitwarden-compatible servers</summary>
+  <developer id="org.fastwarden">
+    <name>The Fastwarden contributors</name>
+  </developer>
+  <description>
+    <p>
+      Fastwarden opens the vault of a Bitwarden or Vaultwarden account on the Linux
+      desktop. It keeps an encrypted copy, so the vault also opens offline.
+    </p>
+    <p>It can also:</p>
+    <ul>
+      <li>serve the SSH keys in the vault to ssh and git, and ask before each use</li>
+      <li>unlock the official Bitwarden browser extension</li>
+      <li>unlock with the system password or a fingerprint</li>
+      <li>generate passwords and one-time codes</li>
+    </ul>
+    <p>Fastwarden is not made by or affiliated with Bitwarden, Inc.</p>
+  </description>
+  <launchable type="desktop-id">org.fastwarden.Fastwarden.desktop</launchable>
+  <provides>
+    <binary>fastwarden</binary>
+    <mediatype>x-scheme-handler/bitwarden</mediatype>
+  </provides>
+  <categories>
+    <category>Utility</category>
+    <category>Security</category>
+  </categories>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-30"/>
+  </releases>
+</component>

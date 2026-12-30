@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Fastwarden
+GenericName=Password Manager
+GenericName[fr]=Gestionnaire de mots de passe
+Comment=Open your Bitwarden vault
+Comment[fr]=Ouvrir votre coffre Bitwarden
+Exec=fastwarden %u
+Icon=org.fastwarden.Fastwarden
+Terminal=false
+StartupNotify=true
+StartupWMClass=org.fastwarden.Fastwarden
+Categories=Utility;Security;
+Keywords=password;vault;bitwarden;vaultwarden;login;totp;ssh;
+MimeType=x-scheme-handler/bitwarden;
+Actions=quick-access;lock;
+
+[Desktop Action quick-access]
+Name=Quick access
+Name[fr]=Accès rapide
+Exec=fastwarden --quick-access
+
+[Desktop Action lock]
+Name=Lock all accounts
+Name[fr]=Verrouiller tous les comptes
+Exec=fastwarden --lock-all

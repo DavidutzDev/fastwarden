@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>Fastwarden</vendor>
+  <icon_name>org.fastwarden.Fastwarden</icon_name>
+
+  <action id="org.fastwarden.Fastwarden.unlock">
+    <description>Unlock the password vault</description>
+    <description xml:lang="fr">Déverrouiller le coffre de mots de passe</description>
+    <message>Authenticate to unlock your password vault</message>
+    <message xml:lang="fr">Authentifiez-vous pour déverrouiller votre coffre de mots de passe</message>
+    <!-- The user of the vault, each time, and only at this computer. -->
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>
