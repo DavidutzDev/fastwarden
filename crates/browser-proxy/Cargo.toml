@@ -1,0 +1,19 @@
+[package]
+name = "fastwarden-browser-proxy"
+description = "Connects the Bitwarden browser extension to Fastwarden"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Nothing besides the standard library: Flatpak browsers run a static copy.
+[dependencies]
+
+[dev-dependencies]
+fastwarden-platform.workspace = true
+tempfile = "3"
+tokio.workspace = true
