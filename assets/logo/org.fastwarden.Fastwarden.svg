@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- A shield that leans forward: a keyhole, and two notches for speed. See DESIGN.md. -->
+  <rect x="8" y="8" width="112" height="112" rx="27" fill="#1e1e2e"/>
+  <path transform="translate(11.5 0) skewX(-12)" fill="#cba6f7" stroke="#cba6f7" fill-rule="evenodd" stroke-width="4" stroke-linejoin="round" d="M64 25L96 35V64C96 84 83 96 64 104C45 96 32 84 32 64V63H44V53H32V48H48V38H32V35ZM61.5 64.5A11 11 0 1 1 72.5 64.5L77 83H57Z"/>
+</svg>
