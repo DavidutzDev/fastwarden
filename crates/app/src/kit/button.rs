@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use super::{Icon, u};
-use crate::theme::p;
+use crate::theme::{SANS, p};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
@@ -76,6 +76,26 @@ pub fn button(
         .px(u(16.))
         .text_size(u(14.))
         .font_weight(FontWeight::SEMIBOLD)
+}
+
+/// How wide [`button`] is with this label, in design pixels.
+pub fn width(label: SharedString, with_icon: bool, window: &Window) -> f32 {
+    let run = TextRun {
+        len: label.len(),
+        font: Font {
+            weight: FontWeight::SEMIBOLD,
+            ..font(SANS)
+        },
+        color: transparent_black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let text = window
+        .text_system()
+        .shape_line(label, px(14.), &[run], None);
+    // Padding and border, then the icon with its distance to the label.
+    2. * (16. + 1.) + if with_icon { 16. + 8. } else { 0. } + f32::from(text.width)
 }
 
 /// An icon alone, 32 square. The name is its tooltip and what a screen reader

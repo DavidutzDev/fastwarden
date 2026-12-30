@@ -342,8 +342,17 @@ impl Render for VaultView {
             };
             list.set_width(width - sidebar_width - taken, cx);
         });
-        self.detail
-            .update(cx, |detail, cx| detail.set_covering(covering, cx));
+        self.detail.update(cx, |detail, cx| {
+            detail.set_covering(covering, cx);
+            detail.set_width(
+                if side_by_side {
+                    detail_width
+                } else {
+                    width - sidebar_width
+                },
+                cx,
+            );
+        });
         if covering && !self.covering {
             // Keys go nowhere while the focus is on something out of sight.
             let hidden = [self.list.focus_handle(cx), self.search.focus_handle(cx)];

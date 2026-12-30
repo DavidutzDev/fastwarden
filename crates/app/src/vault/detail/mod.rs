@@ -31,7 +31,7 @@ use crate::{
     kit::{
         Icon, TextScale as _, Tone, button,
         button::{bare, copy_icon, icon_button},
-        field, states, tabular, toast, u, width_of,
+        field, states, tabular, toast, u,
     },
     shell::{COPIED, Shell},
     theme::{mix, p},
@@ -69,6 +69,8 @@ pub struct DetailPane {
     editor: Option<(EntityId, Entity<Editor>)>,
     /// It covers the list and needs a way back.
     covering: bool,
+    /// In design pixels, from the view around it.
+    width: f32,
     menu: MenuHost,
     scroll: ScrollHandle,
     _strength: Task<()>,
@@ -103,6 +105,7 @@ impl DetailPane {
             stop_saving: None,
             editor: None,
             covering: false,
+            width: 0.,
             menu: MenuHost::default(),
             scroll: ScrollHandle::new(),
             _strength: Task::ready(()),
@@ -116,6 +119,13 @@ impl DetailPane {
         if self.covering != covering {
             self.covering = covering;
             self.tell_editor(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn set_width(&mut self, width: f32, cx: &mut Context<Self>) {
+        if self.width != width {
+            self.width = width;
             cx.notify();
         }
     }
@@ -788,9 +798,14 @@ impl DetailPane {
             )
     }
 
-    /// `small` keeps the name of the main button whole: editing is an icon, and
-    /// the rest is only in the menu.
-    fn footer(&self, cipher: &Cipher, small: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
+    /// Without room for every button, editing is an icon and the rest is only in
+    /// the menu, so that the name of the main button stays whole.
+    fn footer(
+        &self,
+        cipher: &Cipher,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let palette = p(cx);
         let Some(item) = cipher.id else { return div() };
         let bar = div()
@@ -828,6 +843,17 @@ impl DetailPane {
                 .on_click(move |_, window, cx| actions::copy_part(&cipher, part, window, cx))
         });
         let archived = cipher.is_archived();
+        let small = {
+            const GAP: f32 = 4.;
+            const ICON: f32 = 32. + GAP;
+            let edit =
+                editor::can_edit(cipher).then(|| button::width(tr!("edit"), true, window) + GAP);
+            let main = Part::main(cipher)
+                .map(|part| button::width(part.copy_label(), false, window) + GAP);
+            let icons = 1 + usize::from(archived) + usize::from(cipher.access.delete);
+            let sides = 2. * 16.;
+            sides + edit.unwrap_or(0.) + main.unwrap_or(0.) + icons as f32 * ICON > self.width
+        };
         let edit = editor::can_edit(cipher).then(|| {
             let cipher = cipher.clone();
             let edit = if small {
@@ -981,7 +1007,7 @@ impl Render for DetailPane {
                     )
                     .vertical_scrollbar(&self.scroll),
             )
-            .child(self.footer(&cipher, width_of(window) < 480., cx))
+            .child(self.footer(&cipher, window, cx))
             .children(self.menu.render())
     }
 }
